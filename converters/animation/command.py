@@ -3,13 +3,13 @@ from typing import Any, Mapping, Sequence
 import dataclasses
 # ---
 def configure():
-    p = scene_options(arguments("Convert a skeletal Blender import or sampled JSON to a DOOM 2016 clip."))
+    p = scene_options(arguments("Convert an exported skeletal action or sampled JSON to a DOOM 2016 clip."))
     p.add_argument("--rig", help="target skeleton stem, e.g. robots/arm, defaults to source stem")
     p.add_argument("--skeleton", type=Path, help="target .bmd6skl, optional for scene input")
-    p.add_argument("--action", help="Blender action name")
-    p.add_argument("--start", type=int, help="first input frame, inclusive")
-    p.add_argument("--end", type=int, help="last input frame, inclusive")
-    p.add_argument("--fps", type=int, help="sample rate for scene input")
+    p.add_argument("--action", help="exported action name")
+    p.add_argument("--start", type=int, help="first sample, inclusive")
+    p.add_argument("--end", type=int, help="last sample, inclusive")
+    p.add_argument("--fps", type=int, help="output samples per second (default 30)")
     return p
 
 
@@ -64,74 +64,156 @@ def json_tracks(args):
     return prof, frames, fps, dict(bounds=bounds, **tracks)
 
 
+def source_keys(channel, kind, width):
+    count = getattr(channel, f"num_{kind}_keys")
+    if not count:
+        return None
+    times = np.asarray(getattr(channel, kind + "_key_times"), dtype=float)
+    values = np.asarray(getattr(channel, kind + "_key_values"), dtype=float).reshape(count, width)
+    if not np.isfinite(values).all() or not np.isfinite(times).all() or np.any(np.diff(times) < 0):
+        raise ValueError(f"{channel.node_name}: invalid {kind} keys")
+    if kind == "rotation":
+        lengths = np.linalg.norm(values, axis=1)
+        if min(lengths) < 1e-8:
+            raise ValueError(f"{channel.node_name}: invalid rotation quaternion")
+        values = values / lengths[:, None]
+    if kind == "scaling" and not np.allclose(values, values[0], atol=1e-5):
+        raise ValueError(f"{channel.node_name}: animated scale is unsupported. Export rotation and translation only.")
+    return times, values
+
+
+def sample_keys(keys, tick, fallback, rotation=False):
+    if keys is None:
+        return fallback
+    times, values = keys
+    i = bisect_left(times, tick)
+    if i == 0 or i == len(times):
+        return values[0 if not i else -1]
+    a, b = values[i-1], values[i]
+    t = (tick - times[i-1]) / (times[i] - times[i-1])
+    if rotation:
+        # Shortest-arc spherical interpolation avoids flips when adjacent quaternions differ in sign.
+        dot = float(a @ b)
+        if dot < 0:
+            b, dot = -b, -dot
+        if dot < .9995:
+            angle = math.acos(dot)
+            return (a * math.sin((1-t)*angle) + b * math.sin(t*angle)) / math.sin(angle)
+        return _norm_quat(a + (b-a)*t)
+    return a + (b-a)*t
+
+
+def animated_matrix(keys, tick, local):
+    position, rotation, scaling = keys
+    size = np.linalg.norm(local[:3, :3], axis=0)
+    if min(size) <= 0:
+        raise ValueError("A joint has zero scale. Apply scale before export.")
+    matrix = np.eye(4)
+    matrix[:3, 3] = sample_keys(position, tick, local[:3, 3])
+    if rotation is None:
+        basis = local[:3, :3] / size
+    else:
+        x, y, z, w = sample_keys(rotation, tick, None, rotation=True)
+        basis = np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)],
+                          [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)],
+                          [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
+    matrix[:3, :3] = basis * sample_keys(scaling, tick, size)
+    return matrix
+
+
+def mesh_bounds(scene, rig):
+    # A weighted vertex stays inside the combined bounds of its contributing joint positions.
+    boxes = []
+    for i, node in enumerate(scene.nodes):
+        for mesh in node.meshes:
+            vertices = np.asarray(mesh.vertices, dtype=float).reshape(-1, 3)
+            if not len(vertices):
+                continue
+            for bone in mesh.bones or [None]:
+                points, index = vertices, i
+                if bone is not None:
+                    index = rig.nodes[rig.names.index(bone.node_name or bone.name)]
+                    offset = np.array(bone.offset_matrix)
+                    points = vertices[np.asarray(bone.weight_vertex_ids, dtype=int)]
+                    if not len(points):
+                        continue
+                    points = points @ offset[:3, :3].T + offset[:3, 3]
+                lo, hi = points.min(axis=0), points.max(axis=0)
+                boxes.append((index, (lo+hi)/2, (hi-lo)/2))
+    return boxes
+
+
 def scene_tracks(args):
+    if args.source.suffix.lower() == ".obj":
+        raise ValueError("OBJ has no skeletal motion. Use FBX, GLB, glTF or JSON tracks.")
     scene = load_scene(args)
-    import bpy
-    # FBX import may connect coincident joints, suppressing keyed translations.
-    # Unlock the imported joints while retaining their parent and rest transforms.
-    for obj in scene.objects:
-        if obj.type == "ARMATURE" and any(b.use_connect for b in obj.data.bones):
-            bpy.context.view_layer.objects.active = obj
-            bpy.ops.object.mode_set(mode="EDIT")
-            for bone in obj.data.edit_bones:
-                bone.use_connect = False
-            bpy.ops.object.mode_set(mode="OBJECT")
-    rig_data = get_rig(scene)
-    rig = rig_data[0]
-    if not rig or not rig.animation_data:
-        raise ValueError("Expected one animated armature. Export baked bone animation.")
-    data = rig.animation_data
-    available = [a.name for a in bpy.data.actions]
-    print("Imported actions:", available)
-    if args.action:
-        if args.action not in available:
-            raise ValueError(f"Unknown action. Choose from {available}")
-        data.action = bpy.data.actions[args.action]
-    if not data.action:
-        raise ValueError(f"Choose --action from {available}")
-    # Sample one action without mixing in the other imported animation strips.
-    data.use_nla = False
-    start, end = data.action.frame_range
-    start = args.start if args.start is not None else start
-    end = args.end if args.end is not None else end
-    rate = scene.render.fps / scene.render.fps_base
-    fps = args.fps if args.fps is not None else round(rate)
-    frames = 1 + round((end - start) * fps / rate)
-    if not (2 <= frames <= 4096 and 1 <= fps <= 240):
-        raise ValueError("Use a range giving 2 to 4096 samples at 1 to 240 fps")
-    scene.frame_set(math.floor(start), subframe=start % 1)
-    skeleton = cook_skeleton(rig_data, args.scale)
-    if args.skeleton:
-        target = args.skeleton.read_bytes()
+    target = args.skeleton.read_bytes() if args.skeleton else None
+    rig = get_rig(scene, target)
+    if rig.nodes == [-1]:
+        raise ValueError("No skin found. Export the rig with its skinned mesh or pass --skeleton.")
+    clips = scene.data.animations
+    if not clips:
+        raise ValueError("No animation tracks found. Export a baked action with the rig.")
+    matches = [clip for clip in clips if args.action is None or clip.name == args.action]
+    if len(matches) != 1:
+        raise ValueError(f"Select one clip with --action. Available names: {[clip.name for clip in clips]}")
+    clip = matches[0]
+    channels = {}
+    for channel in clip.channels:
+        name = channel.node_name
+        if name in channels or sum(n.name == name for n in scene.nodes) != 1:
+            raise ValueError(f"Ambiguous or missing node {name!r}. Use distinct node names.")
+        channels[name] = tuple(source_keys(channel, k, w) for k, w in
+                               (("position", 3), ("rotation", 4), ("scaling", 3)))
+    # FBX uses ticks per second and glTF typically uses milliseconds. Ignore leading time offsets.
+    times = [track[0] for group in channels.values() for track in group if track is not None and len(track[0]) > 1]
+    if not times:
+        raise ValueError("Export a clip with at least two distinct sample times.")
+    begin, finish = min(t[0] for t in times), max(t[-1] for t in times)
+    rate = clip.ticks_per_second or 30
+    fps = 30 if args.fps is None else args.fps
+    if not 1 <= fps <= 240 or rate <= 0 or finish <= begin:
+        raise ValueError("Use a nonempty clip and 1 to 240 fps.")
+    length = 1 + round((finish-begin) * fps / rate)
+    first = 1 if args.start is None else args.start
+    last = length if args.end is None else args.end
+    if not 1 <= first < last <= length or last-first >= 4096:
+        raise ValueError(f"Choose 2 to 4096 samples inside frames 1 through {length}.")
+    frames = last-first+1
+    skeleton = cook_skeleton(rig, args.scale)
+    if target:
         if joint_table(target) != joint_table(skeleton):
-            raise ValueError("Target joint names or parents differ. Export mesh and clip from the same scene.")
+            raise ValueError("Target joints differ. Use the same rig as the MD6 export.")
         for (qa, ta), (qb, tb) in zip(bind_pose(target), bind_pose(skeleton)):
             if abs(sum(a*b for a, b in zip(qa, qb))) < .99999 or math.dist(ta, tb) > .001:
-                raise ValueError("Different bind pose. Match the scene and --scale of the mesh export.")
+                raise ValueError("Different bind pose. Match the file and --scale of the mesh export.")
         skeleton = target
     prof = profile_from_bmd6skl(skeleton, skeleton_path(args))
     rotations, translations = {}, {}
-    lo, hi = [math.inf]*3, [-math.inf]*3
-    for i in range(frames):
-        # Sample both endpoints. Blender evaluates bone constraints at the requested subframe.
-        t = start + (end-start) * i / (frames-1)
-        scene.frame_set(math.floor(t), subframe=t % 1)
-        world, r, tr = pose_matrices(rig_data, args.scale, animated=True)
+    lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
+    boxes = mesh_bounds(scene, rig)
+    for frame in range(first, last+1):
+        tick = begin + (finish-begin)*(frame-1)/(length-1)
+        matrices = []
+        for node in scene.nodes:
+            keys = channels.get(node.name)
+            local = animated_matrix(keys, tick, node.local) if keys else node.local
+            parent = matrices[node.parent] if node.parent >= 0 else scene.basis
+            matrices.append(parent @ local)
+        world, r, tr = pose_matrices(rig, args.scale, matrices)
         for j, matrix in enumerate(world):
             rotations.setdefault(j, []).append(r[j])
             translations.setdefault(j, []).append(tr[j])
-            for axis, value in enumerate(matrix.translation):
-                lo[axis] = min(lo[axis], value)
-                hi[axis] = max(hi[axis], value)
-        from mathutils import Vector
-        for obj in scene.objects:
-            if obj.type == "MESH":
-                for corner in obj.bound_box:
-                    for axis, value in enumerate(obj.matrix_world @ Vector(corner)):
-                        lo[axis] = min(lo[axis], value * args.scale)
-                        hi[axis] = max(hi[axis], value * args.scale)
+            lo = np.minimum(lo, matrix[:3, 3])
+            hi = np.maximum(hi, matrix[:3, 3])
+        for index, center, extent in boxes:
+            matrix = matrices[index]
+            middle = matrix[:3, :3] @ center + matrix[:3, 3]
+            radius = np.abs(matrix[:3, :3]) @ extent
+            lo = np.minimum(lo, (middle-radius)*args.scale)
+            hi = np.maximum(hi, (middle+radius)*args.scale)
     tracks = {}
-    # Store a single sample for joints that stay still, leaving room for the moving tracks.
+    # Store a single pose for a stationary joint, leaving space for moving tracks.
     for name, group in (("rotations", rotations), ("translations", translations)):
         tracks[name], tracks["const_" + name] = {}, {}
         for j, values in group.items():
@@ -140,17 +222,17 @@ def scene_tracks(args):
             else:
                 tracks[name][j] = values
     bounds = [math.floor(v)-1 for v in lo] + [math.ceil(v)+1 for v in hi]
-    print(f"{data.action.name}: source frames {start} to {end}")
+    print(f"{clip.name}: frames {first} to {last}")
     return prof, frames, fps, dict(bounds=bounds, **tracks)
 
 
 def convert(args):
     if args.source.suffix.lower() == ".json":
         if args.skeleton and not args.rig:
-            args.rig = args.skeleton.stem.lower()
+            args.rig = normalized_name(args.skeleton.stem)
         profile, frames, fps, tracks = json_tracks(args)
     else:
-        args.rig = args.rig or args.source.stem.lower()
+        args.rig = args.rig or normalized_name(args.skeleton.stem if args.skeleton else args.source.stem)
         profile, frames, fps, tracks = scene_tracks(args)
     require_playback_joints(profile.joint_count, "Target")
     if tracks["bounds"] and any(not -32768 <= v <= 32767 for v in tracks["bounds"]):

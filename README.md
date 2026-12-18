@@ -2,13 +2,28 @@
 
 Convert models, animation, artwork and sound effects into DOOM (2016) assets for SnapMap mods. Each download contains one Python script, its own guide and the source you need to understand or modify it. You can run a converter with the game closed.
 
-**[Download all 14 converters](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-community-converters.zip)** · [Browse releases](https://github.com/doom-snapmap/snapmap-converters/releases) · [SHA-256 checksums](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/SHA256SUMS.txt) · [Discord](https://discord.gg/QEcFfxSF24)
+**[Download all 14 converters](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-community-converters.zip)** Â· [Browse releases](https://github.com/doom-snapmap/snapmap-converters/releases) Â· [SHA-256 checksums](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/SHA256SUMS.txt) Â· [Discord](https://discord.gg/QEcFfxSF24)
 
 ## Start here
 
 1. Pick a ZIP below. If you downloaded the bundle, extract it and then extract the ZIP for the converter you want.
-2. Open the included `README.md` for setup, examples, supported options and limits. Scene imports use Blender 5.3 in background mode. Other tools use Python 3.12. Only `vmtr` includes a Windows x64 helper.
-3. Convert into a staging folder. For [Snapmap+](https://github.com/doom-snapmap/snapmap-plus), merge the output folders described in the guide into your mod alongside `mod.json` and refresh Mods. Your mod controls placement and gameplay.
+2. Open the included `README.md` for setup, examples, supported options and limits. Use 64-bit Python 3.12. No Blender installation is required. Only `vmtr` includes a Windows x64 helper.
+3. Run `py tool.py input` from the extracted folder. Output goes to `out/` unless you give a second path. See **[Assemble a Snapmap+ mod](MOD-FOLDERS.md)** for complete examples with a stock prop, a custom texture and an animated model.
+
+### Convert a finished asset
+
+Install the dependencies once in PowerShell. For models and clips use `py -m pip install numpy assimp-py==1.2.0`. For images use `py -m pip install numpy Pillow`. The [Assimp reader](https://github.com/ranjian0/assimp_py) reads exported geometry, weights and baked actions directly. If you have multiple Python versions, replace `py` with `py -3.12` throughout.
+
+```powershell
+py bmodel.py chair.obj
+py md6.py robot.fbx --clip idle=idle
+py animation.py robot.fbx --name idle
+py texture.py sign.png --material
+```
+
+Each example assumes the matching script is in the current folder. Use `--help` to see its options. For Snapmap+ models with embedded mod references, read the [folder guide](MOD-FOLDERS.md) before converting. The converters leave modeling, rigging, material authoring and mod setup to you.
+
+## Pick a converter
 
 | Guide | ZIP | Input | Output |
 |---|---|---|---|
@@ -32,8 +47,7 @@ Convert models, animation, artwork and sound effects into DOOM (2016) assets for
 Open PowerShell in the extracted `doom2016-texture` folder. Put your own `sign.png` there and run
 
 ```powershell
-py -3.12 -m pip install "Pillow>=10" "numpy>=1.26"
-py -3.12 texture.py sign.png out --name props/sign --material
+py texture.py sign.png out --name props/sign --material
 ```
 
 This creates `out/images/props/sign.bimage` and `out/materials/props/sign.decl`. Use `materials/props/sign` to reference the material in your mod. For a lit prop with a normal map, see the [material guide](converters/material/README.md).

@@ -9,9 +9,9 @@ import sys
 import tempfile
 # ---
 def arguments(description):
-    p = argparse.ArgumentParser(description=description)
+    p = argparse.ArgumentParser(description=description, allow_abbrev=False)
     p.add_argument("source", type=Path, help="source file or directory")
-    p.add_argument("output", type=Path, help="destination folder")
+    p.add_argument("output", type=Path, nargs="?", default=Path("out"), help="destination folder (default: out)")
     p.add_argument("--name", help="relative asset name without extension, defaults to source stem")
     p.add_argument("--force", action="store_true", help="replace existing output files")
     return p
@@ -56,17 +56,31 @@ def write_files(args, files):
             tmp.unlink(missing_ok=True)
 
 
+def normalized_name(stem):
+    # Preserve explicit names. Normalize ordinary filenames such as "Door Panel 01.png".
+    name = re.sub(r"[^a-z0-9_-]+", "_", stem.lower()) or "asset"
+    if name != stem:
+        print(f"Using asset name {name!r}. Change it with --name.")
+    return asset_name(name)
+
+
 def run():
-    # Blender consumes its own options before the double dash. Plain Python passes arguments directly.
     try:
         p = configure()
-        argv = sys.argv[sys.argv.index("--") + 1:] if "bpy" in sys.modules and "--" in sys.argv else sys.argv[1:]
-        args = p.parse_args(argv)
+        if not sys.argv[1:]:
+            p.print_help()
+            return
+        args = p.parse_args()
         if not args.source.exists():
             raise ValueError(f"Input not found: {args.source}")
-        args.name = asset_name(args.name or args.source.resolve().stem.lower())
-        if hasattr(args, "mod") and args.mod and not args.mod.is_file():
-            raise ValueError(f"Descriptor not found: {args.mod}")
+        stem = args.source.resolve().stem
+        if hasattr(args, "prepare"):
+            stem = args.prepare(args) or stem
+        args.name = asset_name(args.name) if args.name is not None else normalized_name(stem)
+        if args.output.exists() and not args.output.is_dir():
+            raise ValueError("The output must be a folder. Omit it to use the out folder.")
         write_files(args, convert(args))
-    except (ValueError, OSError, RuntimeError, KeyError, TypeError, OverflowError, struct.error, IndexError) as error:
+    except json.JSONDecodeError as error:
+        raise SystemExit(f"Invalid JSON at line {error.lineno}, column {error.colno}: {error.msg}") from None
+    except (ValueError, OSError, RuntimeError, KeyError, TypeError, ArithmeticError, struct.error, IndexError) as error:
         raise SystemExit(f"Conversion failed: {error}") from None

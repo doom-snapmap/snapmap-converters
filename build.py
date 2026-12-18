@@ -89,6 +89,12 @@ from __future__ import annotations
         source = read(SRC / "formats" / f"{key}.py")
         sections.append(f"# {key.replace('_', ' ')}\n{source.strip()}")
     sections.append('if __name__ == "__main__":\n    run()')
+    # Let --help and JSON clips work on a clean Python installation.
+    optional = {"import numpy as np": "np = None", "from PIL import Image, ImageOps": "Image = ImageOps = None"}
+    for line, fallback in optional.items():
+        if line in imports:
+            imports.remove(line)
+            imports.append(f"try:\n    {line}\nexcept ImportError:\n    {fallback}")
     script = header + "\n".join(imports) + "\n\n\n" + "\n\n\n".join(sections) + "\n"
     validate(script, name + ".py")
     return {name + ".py": script, "README.md": guide, "LICENSE": read(ROOT / "LICENSE")}
@@ -140,7 +146,9 @@ def package(out, names):
         for item in [*packages, "SHA256SUMS.txt"]:
             if f"]({item})" not in catalog:
                 raise ValueError(f"Missing catalog link to {item}")
-        packages.update({"SHA256SUMS.txt": checks, "README.md": catalog})
+        guide = "MOD-FOLDERS.md"
+        catalog = catalog.replace("https://github.com/doom-snapmap/snapmap-converters/blob/main/" + guide, guide)
+        packages.update({"SHA256SUMS.txt": checks, "README.md": catalog, guide: read(ROOT / guide)})
         bundle = "doom2016-community-converters"
         packages[bundle + ".zip"] = archive(bundle, packages, ZIP_STORED)
     out.mkdir(exist_ok=True, parents=True)

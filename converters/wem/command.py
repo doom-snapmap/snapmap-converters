@@ -6,6 +6,8 @@ def configure():
 
 
 def convert(args):
+    if np is None:
+        raise ValueError("Install NumPy with py -m pip install numpy")
     try:
         with wave.open(str(args.source), "rb") as src:
             channels, width, rate, count, compression, _ = src.getparams()

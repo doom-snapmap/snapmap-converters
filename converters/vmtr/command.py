@@ -5,7 +5,7 @@ def configure():
     p = lit_options(arguments("Convert a material in the installed DOOM 2016 virtualtextures folder to loose maps."))
     p.add_argument("material", help="full material name from the atlas")
     p.add_argument("--mip", type=int, default=0, choices=range(0, 10), help="0 for full resolution, 1 for half, etc.")
-    p.set_defaults(name="converted_surface")
+    p.set_defaults(prepare=lambda args: args.material.split("/")[-1])
     return p
 
 
@@ -13,6 +13,8 @@ def configure():
 def dll():
     # Load only the decoder shipped next to this script. No game process or game DLL is used.
     helper = Path(__file__).resolve().parent / "native/hdp.dll"
+    if sys.platform != "win32" or ctypes.sizeof(ctypes.c_void_p) != 8 or not helper.is_file():
+        raise ValueError("Use 64-bit Python on Windows and keep native/hdp.dll beside vmtr.py.")
     lib = ctypes.CDLL(str(helper))
     lib.hdp_decode.argtypes = [ctypes.c_char_p, ctypes.c_int, ctypes.POINTER(Hdr),
                                ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
@@ -54,6 +56,7 @@ def decode_tile(body):
 
 
 def convert(args):
+    require_images()
     folder = args.source
     if not (folder / "_vmtr.vmtr").is_file():
         raise ValueError("Select the virtualtextures folder alongside DOOM's base folder")

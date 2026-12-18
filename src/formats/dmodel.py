@@ -8,7 +8,7 @@ MIN_VERTS = 4
 TRM_CUSTOM = 10
 VERTEX_SIZE = 0x30
 VERTEX_TAIL_WEIGHTS = (0xFFFF, 0, 0, 0)
-F32 = np.float32
+F32 = np.float32 if np is not None else None
 
 
 class DModelError(ValueError):

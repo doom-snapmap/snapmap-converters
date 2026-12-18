@@ -2,19 +2,19 @@
 
 Check which material a cooked static model actually requests. Replace an exact name in a new copy when the embedded name is wrong. Use Python 3.12 with no extra packages.
 
-## Inspect first
+**Quick command**
 
 ```powershell
-py -3.12 rebind.py cabinet.bmodel out
+py rebind.py cabinet.bmodel
 ```
 
-The output argument is required even in inspection mode. With no `--replace` the command prints names and writes nothing. If a correct campaign name such as `models/mapobjects/prop/arcademachine` is already present, try that mesh alone in a mod with a valid `mod.json`. Snapmap+ can resolve the stock declaration. Copying it into `materials/` creates a second, private name.
+With no `--replace` the command prints names and writes nothing. If a correct campaign name such as `models/mapobjects/prop/arcademachine` is already present, try that mesh alone in a mod with a valid `mod.json`. Snapmap+ can resolve the stock declaration. Copying it into `materials/` creates a second, private name.
 
 ## Replace a confirmed bad name
 
 ```powershell
-py -3.12 rebind.py cabinet.bmodel out --replace textures/common/missing_material=models/mapobjects/prop/arcademachine
-py -3.12 rebind.py panel.bmodel out --mod .\my-mod\mod.json --replace "c:/placeholder=materials/props/panel"
+py rebind.py cabinet.bmodel out --replace textures/common/missing_material=models/mapobjects/prop/arcademachine
+py rebind.py panel.bmodel out --mod .\my-mod\mod.json --replace "c:/placeholder=materials/props/panel"
 ```
 
 Only use the second example if inspection actually lists `c:/placeholder` and your mod provides the intended replacement. A console warning alone cannot identify the correct material. The script never guesses from a filename. For a private material, `--mod` reads the permanent ID assigned after Refresh. Use the same descriptor you will install. A stock material uses its engine name without `.decl`.
@@ -25,11 +25,11 @@ This supports version 0x1B inline 48-byte static surfaces with no patch table. I
 
 ## Files and troubleshooting
 
-Run from the extracted folder. The first path is your input and the second is a staging directory. Quote paths containing spaces. Use `--name props/chair` for a nested asset. Use lowercase ASCII letters, digits, underscores and hyphens, with forward slashes between folders. Leave off the extension. The default is the lowercase input stem unless indicated above.
+Run from the extracted folder. The first path is the input. The optional second path is the destination folder. It defaults to `out/`. Quote paths containing spaces. Use `--name props/chair` for a nested asset. Use lowercase ASCII letters, digits, underscores and hyphens, with forward slashes between folders. Leave off the extension. By default, spaces and punctuation in the input stem become underscores and letters become lowercase.
 
 The script creates directories automatically. It checks all destination names before replacing any files. If you repeat a conversion, choose a fresh folder or add `--force` to replace the named outputs. Keep source and output separate. Check the printed paths and file sizes. For options, use `--help` in place of the input arguments.
 
-The tool runs locally. It leaves your game and mod descriptor alone. For Snapmap+, merge the indicated output folders into your own mod beside `mod.json` and press **Refresh** in Mods. Keep paths intact. A conversion supplies assets. A usable mod still needs its own placement or other references. Keep backups of declarations you edit by hand.
+The tool runs locally. It leaves your game and mod descriptor alone. For Snapmap+, merge the indicated output folders into your own mod beside `mod.json` and press **Refresh** in Mods. See [Mod folder examples](https://github.com/doom-snapmap/snapmap-converters/blob/main/MOD-FOLDERS.md) for complete layouts. Keep paths intact. A conversion supplies assets. A usable mod still needs its own placement or other references. Keep backups of declarations you edit by hand.
 
 ## Reading the code
 

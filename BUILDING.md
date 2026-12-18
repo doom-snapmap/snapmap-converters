@@ -20,23 +20,25 @@ On Windows x64, install Visual Studio 2022 Build Tools with **Desktop developmen
 
 ```powershell
 py -3.12 build.py
-py -3.12 -m pip install "numpy>=1.26" "Pillow>=10"
+py -3.12 -m pip install "numpy>=1.26" "Pillow>=10" assimp-py==1.2.0
 py -3.12 tests\verify.py dist
 ```
 
-The build produces 14 ZIPs, `SHA256SUMS.txt`, a catalog and `doom2016-community-converters.zip` under `dist`. The SHA-256 list covers the individual packages. The bundle contains those same packages, the catalog and the list. To check a ZIP, compare `Get-FileHash .\dist\doom2016-texture.zip -Algorithm SHA256` with its entry.
+The build produces 14 ZIPs, `SHA256SUMS.txt`, a catalog and `doom2016-community-converters.zip` under `dist`. The SHA-256 list covers the individual packages. The bundle contains those same packages, the catalog, the mod folder guide and the list. To check a ZIP, compare `Get-FileHash .\dist\doom2016-texture.zip -Algorithm SHA256` with its entry.
 
-The default test loads all 14 commands from extracted archives, checks the bundle, loads the native decoder on Windows and exercises nine converters with synthetic inputs. The tests verify image blocks, cube face order, collision headers, an animation clip, Wwise channel order and material replacement. They also check rejected inputs and overwrite protection.
+The default test loads all 14 commands from extracted archives, checks the bundle, loads the native decoder on Windows and exercises 13 converters with synthetic inputs. The tests verify image blocks, cube face order, collision headers, an animation clip, Wwise channel order and material replacement. They also check rejected inputs and overwrite protection.
 
 ## Optional integration checks
 
-Point `--blender` at Blender 5.3 and `--vt` at the installed PC game's `virtualtextures` directory. Either option can be used alone.
+The default test creates an OBJ cube and a two-bone animated rig in GLB and glTF using only Python and NumPy. It checks dimensions, winding, material paths, joint order, weights, skeleton compatibility, sampled motion, breakable geometry and particle counts.
+
+For additional checks, point `--vt` at your installed PC game's `virtualtextures` directory.
 
 ```powershell
-py -3.12 tests\verify.py dist --blender "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --vt "D:\Games\DOOM\virtualtextures"
+py -3.12 tests\verify.py dist --vt "D:\Games\DOOM\virtualtextures"
 ```
 
-Blender runs in a fresh background process. The fixture creates an OBJ cube and a two-bone animated rig in FBX, GLB and glTF. The tests read the cooked data back and check dimensions, winding, material paths, joint order, weights, skeleton compatibility, sampled motion, breakable geometry and particle counts.
+To repeat the tests with independent exports including FBX, add `--samples path\to\folder`. This replaces the synthetic inputs with `cube.obj`, `cube.mtl`, `arm.fbx`, `arm.gltf`, `arm.bin` and `arm.glb`. Use a one-meter cube with flat faces and a material named Paint. For the rigged versions, give every vertex 25% stand and 75% lever weight, with lever parented to stand. Over 71 frames at 30 fps, move lever along local X by 0, 0.6 and -0.25 meters at frames 1, 36 and 71. Rotate it by the same values in radians around local Z. Bake the motion into each export.
 
 The atlas test reads four installed surfaces at mip 2 by default and checks the dimensions and pixel data. The game installation is read-only. All samples and converted files stay in a temporary directory. The tests do not verify rendering or gameplay.
 

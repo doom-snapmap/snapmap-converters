@@ -1,4 +1,18 @@
 # ---
+def select_mod(args):
+    # An existing destination can supply its own ID. A stock JSON clip names the game's rig.
+    descriptor = args.output / "mod.json"
+    stock = hasattr(args, "skeleton") and not args.skeleton and args.source.suffix.lower() == ".json"
+    if args.mod is None and descriptor.is_file() and not stock:
+        args.mod = descriptor
+    if args.mod and args.mod.is_dir():
+        args.mod = args.mod / "mod.json"
+    if args.mod and descriptor.is_file() and descriptor.resolve() != args.mod.resolve():
+        raise ValueError("Output and --mod refer to different mods. Use the destination mod or stage into out/.")
+    if args.mod and not args.mod.is_file():
+        raise ValueError(f"Descriptor not found: {args.mod}. Choose the mod folder containing mod.json.")
+
+
 def namespace(args):
     if not args.mod:
         return ""

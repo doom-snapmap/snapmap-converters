@@ -2,13 +2,19 @@
 
 Turn base color and optional surface maps into a ready-to-reference material for a static prop. The input is the albedo image. Export or bake procedural textures first.
 
+**Quick command**
+
+```powershell
+py material.py panel.png
+```
+
 ## Setup
 
 Use 64-bit Python 3.12. Open PowerShell in the extracted folder and run
 
 ```powershell
-py -3.12 -m pip install "Pillow>=10" "numpy>=1.26"
-py -3.12 material.py --help
+py -m pip install "Pillow>=10" "numpy>=1.26"
+py material.py --help
 ```
 
 Use an 8-bit PNG, TGA, BMP, JPEG, WebP or single-frame TIFF. Pillow can also read supported DDS variants, which get decoded and recompressed. For alpha, use straight RGBA. Export HDR or high-bit-depth sources to 8-bit first. The script applies EXIF orientation, preserves the supplied channel values without ICC conversion, and builds mipmaps in stored color space.
@@ -18,9 +24,9 @@ A DOOM material refers to `images/name.tga` while the actual cooked file is `ima
 ## Examples
 
 ```powershell
-py -3.12 material.py paint.png out --name props/panel --normal paint_n.png --specular paint_s.png --roughness paint_r.png
-py -3.12 material.py steel.png out --name props/steel --normal steel_n.png --flip-green --orm steel_orm.png
-py -3.12 material.py paint.png out --name props/matte --surface surftype_plastic
+py material.py paint.png out --name props/panel --normal paint_n.png --specular paint_s.png --roughness paint_r.png
+py material.py steel.png out --name props/steel --normal steel_n.png --flip-green --orm steel_orm.png
+py material.py paint.png out --name props/matte --surface surftype_plastic
 ```
 
 - Supply a tangent-space RGB normal with `--normal`. This expects Y in the direction of increasing image V. Use `--flip-green` for positive-up normals, including Studio OBJ exports. Missing normals use a flat normal.
@@ -39,11 +45,11 @@ Copy both folders to the target mod. In a mod declaration use `renderModelInfo.c
 
 ## Files and troubleshooting
 
-Run from the extracted folder. The first path is your input and the second is a staging directory. Quote paths containing spaces. Use `--name props/chair` for a nested asset. Use lowercase ASCII letters, digits, underscores and hyphens, with forward slashes between folders. Leave off the extension. The default is the lowercase input stem unless indicated above.
+Run from the extracted folder. The first path is the input. The optional second path is the destination folder. It defaults to `out/`. Quote paths containing spaces. Use `--name props/chair` for a nested asset. Use lowercase ASCII letters, digits, underscores and hyphens, with forward slashes between folders. Leave off the extension. By default, spaces and punctuation in the input stem become underscores and letters become lowercase.
 
 The script creates directories automatically. It checks all destination names before replacing any files. If you repeat a conversion, choose a fresh folder or add `--force` to replace the named outputs. Keep source and output separate. Check the printed paths and file sizes. For options, use `--help` in place of the input arguments.
 
-The tool runs locally. It leaves your game and mod descriptor alone. For Snapmap+, merge the indicated output folders into your own mod beside `mod.json` and press **Refresh** in Mods. Keep paths intact. A conversion supplies assets. A usable mod still needs its own placement or other references. Keep backups of declarations you edit by hand.
+The tool runs locally. It leaves your game and mod descriptor alone. For Snapmap+, merge the indicated output folders into your own mod beside `mod.json` and press **Refresh** in Mods. See [Mod folder examples](https://github.com/doom-snapmap/snapmap-converters/blob/main/MOD-FOLDERS.md) for complete layouts. Keep paths intact. A conversion supplies assets. A usable mod still needs its own placement or other references. Keep backups of declarations you edit by hand.
 
 ## Reading the code
 

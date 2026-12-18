@@ -8,6 +8,8 @@ def configure():
 
 
 def convert(args):
+    if np is None:
+        raise ValueError("Install NumPy with py -m pip install numpy")
     data = json.loads(args.source.read_text(encoding="utf-8-sig"))
     if not isinstance(data, dict) or set(data) != {"radius", "height"}:
         raise ValueError("Provide exactly radius and total height in DOOM units")

@@ -3,7 +3,13 @@ from typing import List
 import numpy as np
 from PIL import Image, ImageOps
 # ---
+def require_images():
+    if Image is None or np is None:
+        raise ValueError("Install image support with py -m pip install numpy Pillow")
+
+
 def rgba(path):
+    require_images()
     with Image.open(path) as src:
         if getattr(src, "n_frames", 1) != 1:
             raise ValueError(f"Export a single frame or layer from {path}")

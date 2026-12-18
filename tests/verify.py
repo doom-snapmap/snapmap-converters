@@ -1,9 +1,10 @@
-"""Exercise the extracted downloads in a temporary folder. Blender and installed PC textures are optional."""
+"""Exercise the extracted downloads in a temporary folder. Optional local exports and PC textures extend the checks."""
 import argparse
 import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
@@ -13,6 +14,8 @@ from zipfile import ZipFile
 
 import numpy as np
 from PIL import Image
+
+from fixture import samples
 
 HERE = Path(__file__).resolve().parent
 EXPECTED = {"bmodel", "md6", "animation", "rebind", "breakable", "particle", "collision",
@@ -37,6 +40,7 @@ def command(argv, root, *, success=True):
     result = subprocess.run(argv, cwd=root, capture_output=True, text=True, errors="replace", timeout=300)
     if (result.returncode == 0) != success:
         raise RuntimeError(f"{argv}\n{result.stdout[-1800:]}\n{result.stderr[-1800:]}")
+    assert "Traceback (most recent call last)" not in result.stderr, result.stderr
     return result.stdout
 
 
@@ -55,10 +59,12 @@ def verify(args, temp):
         scripts[name] = temp / path.stem / (name + ".py")
         assert (scripts[name].parent / "README.md").stat().st_size > 1200
         assert (scripts[name].parent / "LICENSE").is_file()
-        command([sys.executable, "-I", scripts[name], "--help"], temp)
+        command([sys.executable, "-I", "-S", scripts[name], "--help"], temp)
+        assert "bpy" not in scripts[name].read_text(encoding="utf-8")
+        assert "Quick command" in (scripts[name].parent / "README.md").read_text(encoding="utf-8")
     assert set(scripts) == EXPECTED
     with ZipFile(args.dist / "doom2016-community-converters.zip") as bundle:
-        for item in [*scripts.values(), args.dist / "README.md", args.dist / "SHA256SUMS.txt"]:
+        for item in [*scripts.values(), args.dist / "README.md", args.dist / "MOD-FOLDERS.md", args.dist / "SHA256SUMS.txt"]:
             key = item.parent.name + ".zip" if item.suffix == ".py" else item.name
             assert bundle.read("doom2016-community-converters/" + key) == (args.dist / key).read_bytes()
 
@@ -70,17 +76,14 @@ def verify(args, temp):
     if sys.platform == "win32":
         # Let Windows release the DLL when the child exits, before removing the temporary folder.
         probe = "import runpy, sys; runpy.run_path(sys.argv[1])['dll']().hdp_decode"
-        command([sys.executable, "-I", "-c", probe, scripts["vmtr"]], temp)
+        command([sys.executable, "-P", "-c", probe, scripts["vmtr"]], temp)
 
     def sample(raw):
         clip = anim.AnimBlob(anim.parse_container(raw)["blob"], ">")
         return [anim.decode_frame(clip, i, "msb_stored", "contiguous") for i in range(clip.h["numFrames"])]
 
-    blender = [args.blender, "--background", "--factory-startup", "--disable-autoexec",
-               "--python-exit-code", "1", "--python"]
-
-    def run(tool, source, *options, scene=False, success=True, dest="out"):
-        cmd = [*blender, scripts[tool], "--"] if scene else [sys.executable, "-I", scripts[tool]]
+    def run(tool, source, *options, success=True, dest="out"):
+        cmd = [sys.executable, "-P", scripts[tool]]
         output = command([*cmd, source, dest, *options], temp, success=success)
         if success:
             checked.add(tool)
@@ -165,72 +168,92 @@ def verify(args, temp):
     assert not result["ranges"] and result["surfaces"][0]["material"] == b"mods/demo1234/paint"
     assert result["surfaces"][0]["verts"] == verts
 
-    if args.blender:
-        command([*blender, HERE / "fixture.py", "--", temp], temp)
-        md6 = load_script(scripts["md6"])
-        dmodel = load_script(scripts["breakable"])
-        # Export the same rig in three formats. Check winding, scale, weights and sampled motion.
-        for ext in ("obj", "fbx", "glb", "gltf"):
-            source = "cube.obj" if ext == "obj" else "arm." + ext
-            run("bmodel", source, "--name", ext, "--slot", "Paint=materials/paint", "--mod", "mod.json", scene=True)
-            static = bmodel.parse_surfaces(read(f"meshes/{ext}.bmodel"))["surfaces"][0]
-            assert static["material"] == b"mods/demo1234/paint" and static["ni"] == 36
-            pts = np.array([struct.unpack_from(">3f", v) for v in static["verts"]])
-            normals = np.array([list(v[20:23]) for v in static["verts"]]) / 127.5 - 1
-            ids = np.array(static["indices"]).reshape(-1, 3)
-            a, b, c = pts[ids].transpose(1,0,2)
-            assert np.all(np.sum(np.cross(b-a, c-a) * normals[ids[:,0]], axis=1) < 0)
-            assert np.allclose(np.ptp(pts, axis=0), 1/.01905, atol=.001)
-            clip = [] if ext == "obj" else ["--clip", f"move=clips/{ext}"]
-            run("md6", source, "--name", f"rig/{ext}", "--mod", "mod.json", *clip, scene=True)
-            target = f"meshes/rig/{ext}.bmd6skl"
-            skel = read(target)
-            joints = md6.joint_table(skel)
-            mesh = md6.parse_mesh(read(f"meshes/rig/{ext}.bmd6model"))
-            assert mesh.skeleton_name == f"md6/mods/demo1234/rig/{ext}.md6skl".encode()
-            if ext == "obj":
-                assert joints == [("origin", -1)]
-                continue
-            assert f"animations/clips/{ext}.md6anim".encode() in read(f"meshes/rig/{ext}.md6.decl")
-            assert joints == [("origin", -1), ("stand", 0), ("lever", 1)], joints
-            vertex = mesh.meshes[0].verts
-            assert vertex[28:30] == bytes((2, 1)) and abs((vertex[27]&127)/254-.25)<.003
-            run("animation", source, "--name", f"clips/{ext}", "--mod", "mod.json", "--rig", f"rig/{ext}",
-                "--skeleton", "out/"+target, "--fps", "30", scene=True)
-            raw = read(f"animations/clips/{ext}.bmd6anim")
-            c = anim.parse_container(raw)
-            assert c["skel"] == mesh.skeleton_name and struct.unpack_from(">H", c["blob"], 0x92)[0] == md6._parse(skel)["crc"]
-            frames = sample(raw)
-            positions = np.array([t[2] for _, t in frames])
-            distance = np.linalg.norm(positions - positions[0], axis=1)
-            rot = np.array([r[2] for r, _ in frames])
-            angle = 2*np.arccos(np.clip(np.abs(rot @ rot[0]), 0, 1))
-            print(ext, len(frames), distance.max(), distance[-1], angle.max(), angle[-1], flush=True)
-            assert abs(len(frames)-71) <= 2 and abs(distance.max()-.6/.01905) < .4 and abs(distance[-1]-.25/.01905) < .4
-            assert abs(angle.max()-.6)<.01 and abs(angle[-1]-.25)<.01
-        run("rebind", "out/meshes/obj.bmodel", "--name", "fixed", "--replace", "mods/demo1234/paint=colors/white")
-        repaired = bmodel.parse_surfaces(read("meshes/fixed.bmodel"))
-        assert repaired["ranges"][0][0] == repaired["surfaces"][0]["material"] == b"colors/white"
-        run("rebind", "out/meshes/obj.bmodel", "--replace", "c:/placeholder=colors/white", success=False)
-        for suffix in ("obj", "mtl"):
-            data = (temp / f"cube.{suffix}").read_text()
-            (temp / f"auto.{suffix}").write_text(data.replace("cube.mtl", "auto.mtl").replace("Paint", stock))
-        run("bmodel", "auto.obj", scene=True)
-        assert bmodel.parse_surfaces(read("meshes/auto.bmodel"))["surfaces"][0]["material"] == stock.encode()
-        run("bmodel", "auto.obj", "--name", "bad", "--material", "c:/placeholder", scene=True, success=False)
-        run("breakable", "cube.obj", scene=True)
-        broken = dmodel.parse(read("meshes/cube.dmodel"))
-        assert len(broken.hulls) == 1 and len(broken.hulls[0].verts) == 8
-        run("particle", "cube.obj", scene=True)
-        magic, stamp, n = struct.unpack_from(">4sII", read("meshes/cube.pmodel"))
-        assert magic == b"\x01LMP" and n == 24
-        (temp / "custom.json").write_text(json.dumps({"num_frames":3, "translations":{"lever":[[0,0,0],[1,2,3],[0,0,0]]}}))
-        run("animation", "custom.json", "--skeleton", "out/meshes/rig/fbx.bmd6skl", "--mod", "mod.json", "--rig", "rig/fbx")
-        assert sample(read("animations/custom.bmd6anim"))[1][1][2] == [1,2,3]
+    # Optionally repeat with the same test scene exported by a real DCC, including FBX.
+    if args.samples:
+        for name in ("cube.obj", "cube.mtl", "arm.fbx", "arm.glb", "arm.gltf", "arm.bin"):
+            shutil.copyfile(args.samples / name, temp / name)
     else:
-        print("Skipping Blender imports. Supply --blender to include scene conversions.")
-        for key in ("md6", "particle", "breakable", "bmodel"):
-            scripts.pop(key)
+        samples(temp)
+    formats = ["obj", "glb", "gltf"] + (["fbx"] if args.samples else [])
+    md6 = load_script(scripts["md6"])
+    dmodel = load_script(scripts["breakable"])
+    # Export the same rig in three formats. Check winding, scale, weights and sampled motion.
+    # A plain command defaults to out/ and reads the material even without an MTL.
+    (temp / "My Prop.obj").write_text("# test exported by SnapMap+ from DOOM (2016)\n" +
+        (temp / "cube.obj").read_text().replace("mtllib cube.mtl", "").replace("Paint", stock))
+    command([sys.executable, "-P", scripts["bmodel"], "My Prop.obj"], temp)
+    obj = bmodel.parse_surfaces(read("meshes/my_prop.bmodel"))["surfaces"][0]
+    assert obj["material"] == stock.encode()
+    assert np.allclose(np.ptp([struct.unpack_from(">3f", v) for v in obj["verts"]], axis=0), 1.)
+    # Using a mod as the output must only read its existing identity.
+    (folder / "mod.json").write_bytes((temp / "mod.json").read_bytes())
+    run("bmodel", "cube.obj", "--name", "props/test", "--material", "materials/paint")
+    embedded = bmodel.parse_surfaces(read("meshes/props/test.bmodel"))["surfaces"][0]["material"]
+    assert embedded == b"mods/demo1234/paint" and read("mod.json") == (temp / "mod.json").read_bytes()
+    (folder / "mod.json").unlink()
+    command([sys.executable, "-I", "-S", scripts["bmodel"], "cube.obj"], temp, success=False)
+    command([sys.executable, "-I", "-S", scripts["animation"], "nod.json", "json-only"], temp)
+    run("animation", "cube.obj", success=False)
+    run("animation", "arm.glb", "--action", "NoSuchAction", success=False)
+    run("animation", "arm.glb", "--name", "trim", "--start", "5", "--end", "15")
+    assert len(sample(read("animations/trim.bmd6anim"))) == 11
+    for ext in formats:
+        source = "cube.obj" if ext == "obj" else "arm." + ext
+        run("bmodel", source, "--name", ext, "--slot", "Paint=materials/paint", "--mod", "mod.json")
+        static = bmodel.parse_surfaces(read(f"meshes/{ext}.bmodel"))["surfaces"][0]
+        assert static["material"] == b"mods/demo1234/paint" and static["ni"] == 36
+        pts = np.array([struct.unpack_from(">3f", v) for v in static["verts"]])
+        normals = np.array([list(v[20:23]) for v in static["verts"]]) / 127.5 - 1
+        ids = np.array(static["indices"]).reshape(-1, 3)
+        a, b, c = pts[ids].transpose(1,0,2)
+        assert np.all(np.sum(np.cross(b-a, c-a) * normals[ids[:,0]], axis=1) < 0)
+        assert np.allclose(np.ptp(pts, axis=0), 1/.01905, atol=.001)
+        clip = [] if ext == "obj" else ["--clip", f"move=clips/{ext}"]
+        run("md6", source, "--name", f"rig/{ext}", "--mod", "mod.json", *clip)
+        target = f"meshes/rig/{ext}.bmd6skl"
+        skel = read(target)
+        joints = md6.joint_table(skel)
+        mesh = md6.parse_mesh(read(f"meshes/rig/{ext}.bmd6model"))
+        assert mesh.skeleton_name == f"md6/mods/demo1234/rig/{ext}.md6skl".encode()
+        if ext == "obj":
+            assert joints == [("origin", -1)]
+            continue
+        assert f"animations/clips/{ext}.md6anim".encode() in read(f"meshes/rig/{ext}.md6.decl")
+        assert joints == [("origin", -1), ("stand", 0), ("lever", 1)], joints
+        vertex = mesh.meshes[0].verts
+        assert vertex[28:30] == bytes((2, 1)) and abs((vertex[27]&127)/254-.25)<.003
+        run("animation", source, "--name", f"clips/{ext}", "--mod", "mod.json", "--rig", f"rig/{ext}",
+            "--skeleton", "out/"+target, "--fps", "30")
+        raw = read(f"animations/clips/{ext}.bmd6anim")
+        c = anim.parse_container(raw)
+        assert c["skel"] == mesh.skeleton_name and struct.unpack_from(">H", c["blob"], 0x92)[0] == md6._parse(skel)["crc"]
+        frames = sample(raw)
+        positions = np.array([t[2] for _, t in frames])
+        distance = np.linalg.norm(positions - positions[0], axis=1)
+        rot = np.array([r[2] for r, _ in frames])
+        angle = 2*np.arccos(np.clip(np.abs(rot @ rot[0]), 0, 1))
+        print(ext, len(frames), distance.max(), distance[-1], angle.max(), angle[-1], flush=True)
+        assert abs(len(frames)-71) <= 2 and abs(distance.max()-.6/.01905) < .4 and abs(distance[-1]-.25/.01905) < .4
+        assert abs(angle.max()-.6)<.01 and abs(angle[-1]-.25)<.01
+    run("rebind", "out/meshes/obj.bmodel", "--name", "fixed", "--replace", "mods/demo1234/paint=colors/white")
+    repaired = bmodel.parse_surfaces(read("meshes/fixed.bmodel"))
+    assert repaired["ranges"][0][0] == repaired["surfaces"][0]["material"] == b"colors/white"
+    run("rebind", "out/meshes/obj.bmodel", "--replace", "c:/placeholder=colors/white", success=False)
+    for suffix in ("obj", "mtl"):
+        data = (temp / f"cube.{suffix}").read_text()
+        (temp / f"auto.{suffix}").write_text(data.replace("cube.mtl", "auto.mtl").replace("Paint", stock))
+    run("bmodel", "auto.obj")
+    assert bmodel.parse_surfaces(read("meshes/auto.bmodel"))["surfaces"][0]["material"] == stock.encode()
+    run("bmodel", "auto.obj", "--name", "bad", "--material", "c:/placeholder", success=False)
+    run("breakable", "cube.obj")
+    broken = dmodel.parse(read("meshes/cube.dmodel"))
+    assert len(broken.hulls) == 1 and len(broken.hulls[0].verts) == 8
+    run("particle", "cube.obj")
+    magic, stamp, n = struct.unpack_from(">4sII", read("meshes/cube.pmodel"))
+    assert magic == b"\x01LMP" and n == 24
+    (temp / "custom.json").write_text(json.dumps({"num_frames":3, "translations":{"lever":[[0,0,0],[1,2,3],[0,0,0]]}}))
+    run("animation", "custom.json", "--skeleton", "out/meshes/rig/glb.bmd6skl", "--mod", "mod.json", "--rig", "rig/glb")
+    assert sample(read("animations/custom.bmd6anim"))[1][1][2] == [1,2,3]
 
     if args.vt:
         for path in ("textures/exterior/walls/ind_panels_exterior_wc", "textures/mp/mp_graphite/ca_mp_graphite_hangar_trim_y",
@@ -251,7 +274,7 @@ def verify(args, temp):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dist", type=Path)
-    parser.add_argument("--blender", type=Path)
+    parser.add_argument("--samples", type=Path)
     parser.add_argument("--vt", type=Path)
     parser.add_argument("--mip", type=int, default=2)
     options = parser.parse_args()
@@ -259,7 +282,5 @@ if __name__ == "__main__":
         parser.error("Run tests without -O so assertions are enabled")
     if options.vt:
         options.vt = options.vt.resolve()
-    if options.blender and options.blender.exists():
-        options.blender = options.blender.resolve()
     with TemporaryDirectory(prefix="assets-") as work:
         verify(options, Path(work))

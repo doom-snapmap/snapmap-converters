@@ -2,28 +2,34 @@
 
 Read one named retail material from your installed PC atlas and bake it as a new, independent lit material. Use this when you deliberately want loose maps for a mod. A model already referencing a stock material by its correct name normally needs no duplicate.
 
+**Quick command**
+
+```powershell
+py vmtr.py "D:\Games\DOOM\virtualtextures" models/mapobjects/prop/arcademachine --mip 2
+```
+
 ## Setup
 
 Use 64-bit Python 3.12 on Windows x64. Keep `native` beside the script. Install dependencies from the extracted folder.
 
 ```powershell
-py -3.12 -m pip install "Pillow>=10" "numpy>=1.26"
-py -3.12 vmtr.py --help
+py -m pip install "Pillow>=10" "numpy>=1.26"
+py vmtr.py --help
 ```
 
 ## Examples
 
-Point `$vt` at the `virtualtextures` directory next to the game's `base` directory. Start with mip 2 for a smaller test. The material name is the third argument. Copy the complete name from Assets without a file extension.
+Point `$vt` at the `virtualtextures` directory next to the game's `base` directory. Start with mip 2 for a smaller test. The material name follows the input and optional output folders. Copy the complete name from Assets without a file extension.
 
 ```powershell
 $vt = 'D:\Games\DOOM\virtualtextures'
-py -3.12 vmtr.py $vt out textures/exterior/walls/ind_panels_exterior_wc --name props/panel --mip 2
-py -3.12 vmtr.py $vt out textures/mp/mp_graphite/ca_mp_graphite_hangar_trim_y --name props/trim
-py -3.12 vmtr.py $vt out models/mapobjects/doors/industrial/industrial_airlock_sm_frame_org --name props/airlock
-py -3.12 vmtr.py $vt out models/mapobjects/prop/arcademachine --name props/arcade --surface surftype_plastic
+py vmtr.py $vt out textures/exterior/walls/ind_panels_exterior_wc --name props/panel --mip 2
+py vmtr.py $vt out textures/mp/mp_graphite/ca_mp_graphite_hangar_trim_y --name props/trim
+py vmtr.py $vt out models/mapobjects/doors/industrial/industrial_airlock_sm_frame_org --name props/airlock
+py vmtr.py $vt out models/mapobjects/prop/arcademachine --name props/arcade --surface surftype_plastic
 ```
 
-Use a different `--name` for each conversion. The default is `converted_surface`. After the test, omit `--mip` and add `--force` to rebuild at full resolution. Mip 1 halves both edges. Mip 2 quarters them. The chosen level must divide the atlas rectangle into integral texels. Working images are limited to 8192 pixels per edge. Large surfaces can use substantial memory.
+Use a different `--name` for each conversion. The default is the last part of the material name, such as `arcademachine`. After the test, omit `--mip` and add `--force` to rebuild at full resolution. Mip 1 halves both edges. Mip 2 quarters them. The chosen level must divide the atlas rectangle into integral texels. Working images are limited to 8192 pixels per edge. Large surfaces can use substantial memory.
 
 ## How it recovers the maps
 
@@ -45,11 +51,11 @@ Copy both folders to the target mod. In a mod declaration use `renderModelInfo.c
 
 ## Files and troubleshooting
 
-Run from the extracted folder. The first path is your input and the second is a staging directory. Quote paths containing spaces. Use `--name props/chair` for a nested asset. Use lowercase ASCII letters, digits, underscores and hyphens, with forward slashes between folders. Leave off the extension. The default is the lowercase input stem unless indicated above.
+Run from the extracted folder. The first path is the input. The optional second path is the destination folder. It defaults to `out/`. Quote paths containing spaces. Use `--name props/chair` for a nested asset. Use lowercase ASCII letters, digits, underscores and hyphens, with forward slashes between folders. Leave off the extension. By default, spaces and punctuation in the input stem become underscores and letters become lowercase.
 
 The script creates directories automatically. It checks all destination names before replacing any files. If you repeat a conversion, choose a fresh folder or add `--force` to replace the named outputs. Keep source and output separate. Check the printed paths and file sizes. For options, use `--help` in place of the input arguments.
 
-The tool runs locally. It leaves your game and mod descriptor alone. For Snapmap+, merge the indicated output folders into your own mod beside `mod.json` and press **Refresh** in Mods. Keep paths intact. A conversion supplies assets. A usable mod still needs its own placement or other references. Keep backups of declarations you edit by hand.
+The tool runs locally. It leaves your game and mod descriptor alone. For Snapmap+, merge the indicated output folders into your own mod beside `mod.json` and press **Refresh** in Mods. See [Mod folder examples](https://github.com/doom-snapmap/snapmap-converters/blob/main/MOD-FOLDERS.md) for complete layouts. Keep paths intact. A conversion supplies assets. A usable mod still needs its own placement or other references. Keep backups of declarations you edit by hand.
 
 ## Reading the code
 

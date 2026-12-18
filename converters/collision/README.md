@@ -2,6 +2,12 @@
 
 Generate a native BCM8 collision shape from two measurements. This is a centered Z-axis capsule or a sphere, suitable for a custom collision model.
 
+**Quick command**
+
+```powershell
+py collision.py body.json
+```
+
 ## Setup and example
 
 Install Python 3.12 and NumPy. Save the following as `body.json`.
@@ -11,8 +17,8 @@ Install Python 3.12 and NumPy. Save the following as `body.json`.
 ```
 
 ```powershell
-py -3.12 -m pip install "numpy>=1.26"
-py -3.12 collision.py body.json out --name robot/body
+py -m pip install "numpy>=1.26"
+py collision.py body.json out --name robot/body
 ```
 
 Use DOOM units, about 52.4934 per meter. Height includes both rounded ends. A height of twice the radius creates a sphere. For a capsule, the cylindrical segment length is height minus twice the radius. Both numbers must be positive. Hull coordinates need to fit the engine's signed 16-bit quantized plane bounds.
@@ -23,11 +29,11 @@ The writer mirrors eight convex sections around the origin. It prints the volume
 
 ## Files and troubleshooting
 
-Run from the extracted folder. The first path is your input and the second is a staging directory. Quote paths containing spaces. Use `--name props/chair` for a nested asset. Use lowercase ASCII letters, digits, underscores and hyphens, with forward slashes between folders. Leave off the extension. The default is the lowercase input stem unless indicated above.
+Run from the extracted folder. The first path is the input. The optional second path is the destination folder. It defaults to `out/`. Quote paths containing spaces. Use `--name props/chair` for a nested asset. Use lowercase ASCII letters, digits, underscores and hyphens, with forward slashes between folders. Leave off the extension. By default, spaces and punctuation in the input stem become underscores and letters become lowercase.
 
 The script creates directories automatically. It checks all destination names before replacing any files. If you repeat a conversion, choose a fresh folder or add `--force` to replace the named outputs. Keep source and output separate. Check the printed paths and file sizes. For options, use `--help` in place of the input arguments.
 
-The tool runs locally. It leaves your game and mod descriptor alone. For Snapmap+, merge the indicated output folders into your own mod beside `mod.json` and press **Refresh** in Mods. Keep paths intact. A conversion supplies assets. A usable mod still needs its own placement or other references. Keep backups of declarations you edit by hand.
+The tool runs locally. It leaves your game and mod descriptor alone. For Snapmap+, merge the indicated output folders into your own mod beside `mod.json` and press **Refresh** in Mods. See [Mod folder examples](https://github.com/doom-snapmap/snapmap-converters/blob/main/MOD-FOLDERS.md) for complete layouts. Keep paths intact. A conversion supplies assets. A usable mod still needs its own placement or other references. Keep backups of declarations you edit by hand.
 
 ## Reading the code
 

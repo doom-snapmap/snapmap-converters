@@ -19,6 +19,8 @@ Pick the ZIP for your asset. Extract it, open its README and run the script from
 | [Toybox icon](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-icon.zip) | Transparent artwork | 256 x 256 BC3 .bimage and GUI material |
 | [Sound effect](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-wem.zip) | PCM16 WAV | Wwise IMA .wem media for a bank workflow |
 
+See [Assemble a Snapmap+ mod](https://github.com/doom-snapmap/snapmap-converters/blob/main/MOD-FOLDERS.md) for folder layouts and step-by-step commands.
+
 ## Choosing a texture workflow
 
 **For a stock material**, use its complete logical name in a model's material slot or pass `--material` when cooking the model. A valid stock reference lets Snapmap+ request the shipped material. Use the inspector to check the embedded name. For example, a cabinet with the surface name `models/mapobjects/prop/arcademachine` and correct UVs can reuse the installed material. Copying a stock declaration to `materials/` creates a new mod-local identity. A map-specific lightmap, unique page or shader may still need extra work.
@@ -29,13 +31,13 @@ Pick the ZIP for your asset. Extract it, open its README and run the script from
 
 ## Animated model in two steps
 
-Export a single rig, its skinned meshes and a baked action from your DCC tool. Use the MD6 script first with `--name actors/robot --clip idle=robot/idle`. Then bake that clip with the Animation script using `--name robot/idle --rig actors/robot --skeleton out/meshes/actors/robot.bmd6skl`. Use the same input, `--scale` and `--mod` both times. See either README for complete commands.
+Export a single rig, its skinned meshes and a baked action from your DCC tool. Use the MD6 script first with `--name actors/robot --clip idle=robot/idle`. Then convert that action with the Animation script using `--name robot/idle --rig actors/robot --skeleton out/meshes/actors/robot.bmd6skl`. Use the same input, `--scale` and `--mod` both times. See either README for complete commands.
 
 Use a material suitable for skinned geometry. The static lit material converter targets rigid props. Your mod supplies the entity, gameplay behavior, animation state and map placement. Validate both Object Mode and Play.
 
 ## Requirements and checks
 
-The scene converters use Blender 5.3 in background mode. Other converters use Python 3.12 with the packages named in their READMEs. Only the installed virtual texture reader needs a Windows x64 helper, included with source and license. Treat input files as trusted local files.
+Use Python 3.12. Install model support with `py -m pip install numpy assimp-py==1.2.0` and image support with `py -m pip install numpy Pillow`. No Blender installation is required. Only the installed virtual texture reader needs a Windows x64 helper, included with source and license. Treat input files as trusted local files.
 
 These packages were tested offline with synthetic meshes, motion and images, an installed PC game, and the Snapmap+ mod builder. In-game rendering and playback of the new samples have not been tested. Compare a download against [SHA256SUMS.txt](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/SHA256SUMS.txt) using `Get-FileHash .\doom2016-md6.zip -Algorithm SHA256`. Each converter runs independently while the game is closed.
 

@@ -9,32 +9,33 @@ def configure():
     return p
 
 
-def bindings(draw, rig_data, args):
-    # A bone-parented attachment follows one joint. A skinned object uses its vertex groups.
-    rig, names, _, _ = rig_data
-    obj = draw.obj
-    linked = rig and obj.find_armature() == rig
-    rigid = 0
-    if rig and obj.parent == rig and obj.parent_type == "BONE":
-        rigid = names.index(obj.parent_bone)
-        linked = False
-    lookup = {g.index: names.index(g.name) for g in obj.vertex_groups if g.name in names}
-    if rig and not linked and not rigid:
-        print(f"Warning: {obj.name} has no skin binding. Attaching it to joint 0.")
+def bindings(draw, rig, args):
+    mesh = draw.mesh
+    weights = [[] for _ in range(mesh.num_vertices)]
+    for bone in mesh.bones:
+        joint = rig.names.index(bone.node_name or bone.name)
+        for vertex, weight in zip(bone.weight_vertex_ids, bone.weights, strict=True):
+            if not math.isfinite(weight) or weight < 0:
+                raise ValueError(f"{draw.obj.name}: invalid weight at vertex {vertex}")
+            if weight:
+                weights[vertex].append((joint, weight))
+    # A rigid attachment follows its closest ancestor joint. An ordinary OBJ uses origin.
+    parent = draw.node_index
+    while parent >= 0 and parent not in rig.lookup:
+        parent = rig.scene.nodes[parent].parent
+    rigid = rig.lookup.get(parent, 0)
     truncated = 0
     skin = []
-    for index in draw.source_indices:
-        influences = [(rigid, 1.)]
-        if linked:
-            influences = [(lookup[g.group], g.weight) for g in obj.data.vertices[index].groups
-                          if g.group in lookup and g.weight > 0]
-            if not influences:
-                raise ValueError(f"{obj.name}: vertex {index} has no bone weights")
-            if len(influences) > 4:
-                if not args.limit_weights:
-                    raise ValueError(f"{obj.name}: vertex {index} has over four influences. Reduce them or pass --limit-weights.")
-                influences = sorted(influences, key=lambda pair: -pair[1])[:4]
-                truncated += 1
+    for index, influences in enumerate(weights):
+        if not mesh.bones:
+            influences = [(rigid, 1.)]
+        if not influences:
+            raise ValueError(f"{draw.obj.name}: vertex {index} has no bone weights")
+        if len(influences) > 4:
+            if not args.limit_weights:
+                raise ValueError(f"{draw.obj.name}: vertex {index} has more than four weights. Reduce them or use --limit-weights.")
+            influences = sorted(influences, key=lambda pair: -pair[1])[:4]
+            truncated += 1
         # Normalize before dividing the three secondary influences between two packed bytes.
         total = sum(w for _, w in influences)
         skin.append(_skin([(j, w / total) for j, w in influences], 0))
@@ -62,7 +63,7 @@ def convert(args):
         surfaces.append(dict(name=key, verts=verts, idx=d.faces.ravel().tolist(),
                              target_joint_window=(low, high - low + 1)))
     model, _ = build_2016(surfaces, skeleton_path(args), b"", real_bindings=True,
-                          num_skl_joints=len(rig[1]), material_of=materials)
+                          num_skl_joints=len(rig.names), material_of=materials)
     body = serialize_mesh(model)
     if serialize_mesh(parse_mesh(body)) != body:
         raise ValueError("Mesh readback failed")
