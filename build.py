@@ -12,7 +12,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 COMMANDS = ROOT / "converters"
-DOWNLOADS = "https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/"
+DOWNLOADS = "https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/"
 
 # Each recipe names the input helpers followed by its format modules in definition order.
 # Build-time sharing keeps every ZIP independent at runtime.
@@ -130,6 +130,23 @@ def archive(stem, files, compression=ZIP_DEFLATED):
     return stream.getvalue()
 
 
+def bundle_readme(packages):
+    """Keep the converter table in one place and make ZIP links work offline."""
+    text = read(ROOT / "README.md")
+    bundle_link = DOWNLOADS + "doom2016-community-converters.zip"
+    if bundle_link not in text:
+        raise ValueError("The README must link to the complete bundle")
+    repo = "https://github.com/doom-snapmap/snapmap-converters"
+    text = re.sub(r"\[[^\]]+\]\(" + re.escape(bundle_link) + r"\)", f"[Project on GitHub]({repo})", text)
+    text = text.replace(DOWNLOADS, "")
+    for item in [*packages, "SHA256SUMS.txt", "MOD-FOLDERS.md"]:
+        if f"]({item})" not in text:
+            raise ValueError(f"Missing README link to {item}")
+    # Source guides and licenses live on main. Only the assembly guide is a separate local file.
+    source = repo + "/blob/main/"
+    return re.sub(r"\]\((?=converters/|native/|CONTRIBUTING\.md\)|LICENSE\))", "](" + source, text)
+
+
 def package(out, names):
     packages = {}
     for name in names:
@@ -138,17 +155,11 @@ def package(out, names):
             files.update(native_files())
         stem = f"doom2016-{name}"
         packages[stem + ".zip"] = archive(stem, files)
-    # A partial build must never replace the complete catalog or checksums.
+    # A partial build must never replace the complete bundle or checksums.
     if set(names) == set(TOOLS):
         checks = "".join(f"{hashlib.sha256(data).hexdigest()}  {key}\n" for key, data in packages.items())
-        # Resolve links locally inside the bundle so the guide works offline.
-        catalog = read(ROOT / "catalog.md").replace(DOWNLOADS, "")
-        for item in [*packages, "SHA256SUMS.txt"]:
-            if f"]({item})" not in catalog:
-                raise ValueError(f"Missing catalog link to {item}")
         guide = "MOD-FOLDERS.md"
-        catalog = catalog.replace("https://github.com/doom-snapmap/snapmap-converters/blob/main/" + guide, guide)
-        packages.update({"SHA256SUMS.txt": checks, "README.md": catalog, guide: read(ROOT / guide)})
+        packages.update({"SHA256SUMS.txt": checks, "README.md": bundle_readme(packages), guide: read(ROOT / guide)})
         bundle = "doom2016-community-converters"
         packages[bundle + ".zip"] = archive(bundle, packages, ZIP_STORED)
     out.mkdir(exist_ok=True, parents=True)

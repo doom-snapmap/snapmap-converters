@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import re
 import shutil
 import struct
 import subprocess
@@ -44,6 +45,36 @@ def command(argv, root, *, success=True):
     return result.stdout
 
 
+def verify_guides(bundle):
+    """Check the instructions a mod author receives in the downloaded bundle."""
+    prefix = "doom2016-community-converters/"
+    readme = bundle.read(prefix + "README.md").decode("utf-8")
+    links = re.findall(r"\]\(([^)]+)\)", readme)
+    for url in links:
+        if not url.startswith("https://"):
+            assert prefix + url in bundle.namelist(), url
+    assert {f"doom2016-{tool}.zip" for tool in EXPECTED} <= set(links)
+    assert links[-1] == "MOD-FOLDERS.md"
+
+    # Read the example's files directly from the Markdown so the test follows the printed instructions.
+    guide = bundle.read(prefix + "MOD-FOLDERS.md").decode("utf-8")
+    sections = dict(re.findall(r"^### Create `([^`]+)`\n(.*?)(?=^##|\Z)", guide, re.M | re.S))
+
+    def example(path):
+        return sections[path].split("```", 2)[1].split("\n", 1)[1]
+
+    layout = json.loads(example("editor/toybox.json"))
+    labels = json.loads(example("editor/strings.json"))
+    tile = layout["tiles"]["wall_panel"]
+    tab = layout["tabs"][tile["tab"]]
+    for key in (tab["title"], tile["title"], tile["description"]):
+        assert labels[key].strip(), key
+    assert tile["base"] == "prop/prop_base"
+    assert tile["icon"] == "materials/icons/panel"
+    assert 'model = "meshes/panel.bmodel";' in example(tile["entity"] + ".decl")
+    assert "py icon.py panel_icon.png $mod --name panel" in guide
+
+
 def verify(args, temp):
     checked = set()
     scripts = {}
@@ -64,6 +95,7 @@ def verify(args, temp):
         assert "Quick command" in (scripts[name].parent / "README.md").read_text(encoding="utf-8")
     assert set(scripts) == EXPECTED
     with ZipFile(args.dist / "doom2016-community-converters.zip") as bundle:
+        verify_guides(bundle)
         for item in [*scripts.values(), args.dist / "README.md", args.dist / "MOD-FOLDERS.md", args.dist / "SHA256SUMS.txt"]:
             key = item.parent.name + ".zip" if item.suffix == ".py" else item.name
             assert bundle.read("doom2016-community-converters/" + key) == (args.dist / key).read_bytes()

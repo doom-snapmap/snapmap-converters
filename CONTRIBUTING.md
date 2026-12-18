@@ -26,7 +26,7 @@ py -3.12 -m pip install "numpy>=1.26" "Pillow>=10" assimp-py==1.2.0
 py -3.12 tests\verify.py dist
 ```
 
-The build produces 14 ZIPs, `SHA256SUMS.txt`, a catalog and `doom2016-community-converters.zip` under `dist`. The SHA-256 list covers the individual packages. The bundle contains those same packages, the catalog, the mod folder guide and the list. To check a ZIP, compare `Get-FileHash .\dist\doom2016-texture.zip -Algorithm SHA256` with its entry.
+The build produces 14 ZIPs, `SHA256SUMS.txt`, an offline README, the mod assembly guide and `doom2016-community-converters.zip` under `dist`. The SHA-256 list covers the individual packages. The bundle contains those same packages, the README, the mod assembly guide and the list. To check a ZIP, compare `Get-FileHash .\dist\doom2016-texture.zip -Algorithm SHA256` with its entry.
 
 The default test loads all 14 commands from extracted archives, checks the bundle, loads the native decoder on Windows and exercises 13 converters with synthetic inputs. The tests verify image blocks, cube face order, collision headers, an animation clip, Wwise channel order and material replacement. They also check rejected inputs and overwrite protection.
 
@@ -50,8 +50,12 @@ The atlas test reads four installed surfaces at mip 2 by default and checks the 
 - Edit `src/` for shared input, output and scene handling. Edit `src/formats/` for the binary layouts and codecs. The `TOOLS` table in `build.py` lists the dependencies in assembly order.
 - In commands and helpers, keep imports above `# ---` and Python definitions below it. Format files use the imports provided by the command and helpers. The assembled script contains the complete implementation.
 - Keep Python comments and function or class docstrings to one or two lines. The module header can be longer. Explain the reason for an operation when the file layout or math would be hard to infer.
-- Put a small synthetic regression case in `tests/verify.py`. Keep game files, personal mods, compiled binaries and downloads out of Git. Preserve the license in `native/idjxr`.
+- Put a small synthetic regression case in `tests/verify.py`. Keep game files, personal mods, compiled binaries and downloads out of `main`. Preserve the license in `native/idjxr`.
 
-## Distribute an update
+## Update the downloads
 
-Rebuild the entire suite from the commit being published and run the checks above. Upload the 14 individual ZIPs, the bundle and `SHA256SUMS.txt` to the same GitHub release. Keep the names stable so the download links in the project README follow the latest release. The build workflow verifies the packages on Windows and stores test artifacts. It never publishes a release automatically.
+Edit the converter source and its guide on `main`. Keep the converter list and examples in the root `README.md`. The build uses it for the offline README too. Edit `MOD-FOLDERS.md` for the mod assembly instructions.
+
+After a push to `main`, the Windows workflow builds and tests the ZIPs. A separate job updates the `downloads` branch with the tested packages, bundle, checksums and guides. The links in the README always point to that branch. Pull requests only run the build and tests.
+
+If a build fails, the previous downloads stay available. Check the [workflow log](https://github.com/doom-snapmap/snapmap-converters/actions/workflows/ci.yml), fix the source and push the change to `main`. Leave the generated branch to the workflow.

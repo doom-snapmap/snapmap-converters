@@ -2,7 +2,7 @@
 
 Convert models, animation, artwork and sound effects into DOOM (2016) assets for SnapMap mods. Each download contains one Python script, its own guide and the source you need to understand or modify it. You can run a converter with the game closed.
 
-**[Download all 14 converters](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-community-converters.zip)** &middot; [Browse releases](https://github.com/doom-snapmap/snapmap-converters/releases) &middot; [SHA-256 checksums](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/SHA256SUMS.txt) &middot; [Discord](https://discord.gg/QEcFfxSF24)
+**[Download all 14 converters](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-community-converters.zip)** &middot; [SHA-256 checksums](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/SHA256SUMS.txt) &middot; [Discord](https://discord.gg/QEcFfxSF24)
 
 ## Start here
 
@@ -27,20 +27,20 @@ Each example assumes the matching script is in the current folder. Use `--help` 
 
 | Guide | ZIP | Input | Output |
 |---|---|---|---|
-| [Static model](converters/bmodel/README.md) | [bmodel](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-bmodel.zip) | OBJ, FBX, GLB or glTF | .bmodel with UVs and material names |
-| [MD6 mesh and skeleton](converters/md6/README.md) | [md6](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-md6.zip) | Rigged FBX, GLB or glTF, or rigid geometry including OBJ | .bmd6model, .bmd6skl and .md6.decl |
-| [Animation](converters/animation/README.md) | [animation](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-animation.zip) | One baked armature action or JSON tracks | .bmd6anim |
-| [Material references](converters/rebind/README.md) | [rebind](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-rebind.zip) | Static inline .bmodel | Printed names or a corrected copy |
-| [Breakable](converters/breakable/README.md) | [breakable](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-breakable.zip) | Pre-fractured mesh objects | .dmodel and breakable declaration |
-| [Particle mesh](converters/particle/README.md) | [particle](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-particle.zip) | Low-poly geometry | .pmodel |
-| [Collision](converters/collision/README.md) | [collision](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-collision.zip) | JSON capsule or sphere dimensions | .bcm |
-| [2D texture](converters/texture/README.md) | [texture](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-texture.zip) | One image | BC1, BC3, BC7 or RGBA8 .bimage and optional unlit or emissive material |
-| [Lit static material](converters/material/README.md) | [material](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-material.zip) | Albedo, normal, specular, gloss or metal and roughness maps | Four .bimage files and a lit material |
-| [Virtual material](converters/vmtr/README.md) | [vmtr](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-vmtr.zip) | Installed PC .vmtr and .mega2 surface | Four loose maps and a lit material |
-| [Cubemap](converters/cubemap/README.md) | [cubemap](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-cubemap.zip) | Six square faces | Cube .bimage and optional sky material |
-| [Decal](converters/decal/README.md) | [decal](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-decal.zip) | Diffuse and optional normal and specular | BC7 atlas, companion images and material |
-| [Toybox icon](converters/icon/README.md) | [icon](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-icon.zip) | Transparent artwork | 256 x 256 BC3 .bimage and GUI material |
-| [Sound effect](converters/wem/README.md) | [wem](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-wem.zip) | PCM16 WAV | Wwise IMA .wem media for a bank workflow |
+| [Static model](converters/bmodel/README.md) | [bmodel](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-bmodel.zip) | OBJ, FBX, GLB or glTF | .bmodel with UVs and material names |
+| [MD6 mesh and skeleton](converters/md6/README.md) | [md6](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-md6.zip) | Rigged FBX, GLB or glTF, or rigid geometry including OBJ | .bmd6model, .bmd6skl and .md6.decl |
+| [Animation](converters/animation/README.md) | [animation](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-animation.zip) | One baked armature action or JSON tracks | .bmd6anim |
+| [Material references](converters/rebind/README.md) | [rebind](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-rebind.zip) | Static inline .bmodel | Printed names or a corrected copy |
+| [Breakable](converters/breakable/README.md) | [breakable](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-breakable.zip) | Pre-fractured mesh objects | .dmodel and breakable declaration |
+| [Particle mesh](converters/particle/README.md) | [particle](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-particle.zip) | Low-poly geometry | .pmodel |
+| [Collision](converters/collision/README.md) | [collision](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-collision.zip) | JSON capsule or sphere dimensions | .bcm |
+| [2D texture](converters/texture/README.md) | [texture](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-texture.zip) | One image | BC1, BC3, BC7 or RGBA8 .bimage and optional unlit or emissive material |
+| [Lit static material](converters/material/README.md) | [material](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-material.zip) | Albedo, normal, specular, gloss or metal and roughness maps | Four .bimage files and a lit material |
+| [Virtual material](converters/vmtr/README.md) | [vmtr](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-vmtr.zip) | Installed PC .vmtr and .mega2 surface | Four loose maps and a lit material |
+| [Cubemap](converters/cubemap/README.md) | [cubemap](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-cubemap.zip) | Six square faces | Cube .bimage and optional sky material |
+| [Decal](converters/decal/README.md) | [decal](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-decal.zip) | Diffuse and optional normal and specular | BC7 atlas, companion images and material |
+| [Toybox icon](converters/icon/README.md) | [icon](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-icon.zip) | Transparent artwork | 256 x 256 BC3 .bimage and GUI material |
+| [Sound effect](converters/wem/README.md) | [wem](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-wem.zip) | PCM16 WAV | Wwise IMA .wem media for a bank workflow |
 
 ## Try a texture
 
@@ -64,8 +64,8 @@ Use [MD6](converters/md6/README.md) for the mesh and skeleton, then [animation](
 
 See the [contributor guide](CONTRIBUTING.md) to change a converter, build its ZIP or run the tests. Questions and feedback are welcome on [Discord](https://discord.gg/QEcFfxSF24).
 
-The project is [MIT licensed](LICENSE). The modified JPEG XR library in `native/idjxr` retains its [BSD 2-Clause license](native/idjxr/LICENSE). No game assets are included.
+The binary writers are adapted from Doomforge. The project is [MIT licensed](LICENSE). The modified JPEG XR library in `native/idjxr` retains its [BSD 2-Clause license](native/idjxr/LICENSE). No game assets are included.
 
 ## Assemble your mod
 
-The **[Snapmap+ mod assembly guide](MOD-FOLDERS.md)** shows where each output goes, how to connect a model to a stock or custom material, and how to pair an MD6 model with an animation. It includes complete folder layouts and the steps to refresh and place your assets in Snapmap+.
+The **[Snapmap+ mod assembly guide](MOD-FOLDERS.md)** shows where each output goes, how to connect a model to a stock or custom material, and how to pair an MD6 model with an animation. Follow the Wall Panel example to create a Toybox tab, tile, icon and labels using `entities/panel.decl`, `editor/toybox.json` and `editor/strings.json`.

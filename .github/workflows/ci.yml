@@ -37,6 +37,46 @@ jobs:
             dist/*.zip
             dist/*.md
             dist/SHA256SUMS.txt
-            !dist/doom2016-community-converters.zip
           if-no-files-found: error
           compression-level: 0
+
+  downloads:
+    name: Update repository downloads
+    needs: converters
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency: converter-downloads
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: doom2016-converters
+          path: ${{ runner.temp }}/packages
+      - name: Publish only the tested packages from the current main branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/packages"
+          (cd "$src" && sha256sum --check SHA256SUMS.txt)
+          # Keep the download branch independent of the source history.
+          if git ls-remote --exit-code origin refs/heads/downloads > /dev/null; then
+            git fetch --depth=1 origin refs/heads/downloads
+            git switch -c downloads FETCH_HEAD
+          else
+            git switch --orphan downloads
+          fi
+          # An older build can finish after a newer push. Only publish the current tip.
+          if [[ "$(git ls-remote origin refs/heads/main | cut -f1)" != "$GITHUB_SHA" ]]; then
+            echo "A newer push superseded this build."
+            exit 0
+          fi
+          cp "$src"/doom2016-*.zip "$src"/{README.md,MOD-FOLDERS.md,SHA256SUMS.txt} .
+          git add -- doom2016-*.zip README.md MOD-FOLDERS.md SHA256SUMS.txt
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update converter downloads'
+          git push origin HEAD:refs/heads/downloads

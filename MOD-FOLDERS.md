@@ -24,7 +24,7 @@ Set the destination once in PowerShell. Use the folder name on disk, which can d
 $mod = "$env:LOCALAPPDATA\snapmap-plus\mods\your-mod"
 ```
 
-## 2. Choose the files your prop needs
+## 2. Convert your assets
 
 ### A prop that reuses a game material
 
@@ -96,11 +96,109 @@ your-mod/
 
 The model definition maps `idle` to the clip. Use `meshes/robot.md6` in a mod entity. Your entity or script still has to play the animation. A skinned mesh needs a suitable skinned material. The lit static converter targets rigid props.
 
-## 3. Refresh and place
+## 3. Add a prop to the Toybox
 
-1. After writing or copying the outputs, press **Refresh** in **Mods**. Resolve any reported missing names.
-2. For a static prop, open the mod's **Files**, select the mesh and copy **Model name** into the model field of a placed prop. In an entity declaration, use the relative path such as `meshes/panel.bmodel` in `renderModelInfo.model`.
-3. Check scale, orientation, UVs and materials in Object Mode and Play. Creating a new Toybox entry is a separate authoring step.
+This example continues **A prop with your own unlit image** from step 2. Start with `meshes/panel.bmodel`, `materials/panel.decl` and `images/panel.bimage` in your mod. To follow along with the stock-material cabinet instead, change the model path in the entity to `meshes/cabinet.bmodel`. You can keep the tile ID and change the display text.
+
+The Toybox tile points to an entity. The entity points to the mesh. The tile also has its own icon material and three text keys for the tab, name and description.
+
+### Create the icon
+
+Put a finished `panel_icon.png` in your working folder. From the same PowerShell session as step 2, run
+
+```powershell
+py icon.py panel_icon.png $mod --name panel
+```
+
+This writes `images/icons/panel.bimage` and `materials/icons/panel.decl`. The tile uses `materials/icons/panel`. The model still uses `materials/panel` for its surface.
+
+### Create `entities/panel.decl`
+
+Create the `entities` and `editor` folders beside `mod.json`. Save this text as `entities/panel.decl`. This file uses DOOM declaration syntax, including the semicolons.
+
+```text
+{
+    class = "idProp_Coop";
+    edit = {
+        renderModelInfo = {
+            model = "meshes/panel.bmodel";
+        }
+        clipModelInfo = {
+            type = "CLIPMODEL_AUTO";
+        }
+    }
+}
+```
+
+Use the path relative to your mod folder, including `.bmodel`. Snapmap+ supplies the mod ID during the build. This example requests automatic collision. Check that its shape fits your prop in Play.
+
+### Create `editor/toybox.json`
+
+This creates a tab and one tile. If you have existing `tabs` or `tiles` objects, merge the entries into them. Define each ID once.
+
+```json
+{
+  "tabs": {
+    "panel_props": { "title": "panel_tab" }
+  },
+  "tiles": {
+    "wall_panel": {
+      "entity": "entities/panel",
+      "base": "prop/prop_base",
+      "title": "panel_name",
+      "description": "panel_description",
+      "icon": "materials/icons/panel",
+      "tab": "panel_props"
+    }
+  }
+}
+```
+
+`wall_panel` is the tile ID. Keep that ID stable when renaming the visible tile. `base` inherits the stock prop's editor behavior. The `entity` and `icon` fields omit `.decl`. The `tab` field matches the ID under `tabs`.
+
+### Create `editor/strings.json`
+
+Put the visible text in this file. The keys must match the tab's `title` and the tile's `title` and `description` in `toybox.json`.
+
+```json
+{
+  "panel_tab": "My Props",
+  "panel_name": "Wall Panel",
+  "panel_description": "A decorative panel for a wall."
+}
+```
+
+If you already have an `editor/strings.json`, add the keys to the existing object. If your `mod.json` has a top-level `strings` object, move its entries into `editor/strings.json` and remove that object from `mod.json` before using the `editor/` folder. Preserve the mod ID. Older `editor/strings/en.json` files can supply missing keys, but `editor/strings.json` takes precedence.
+
+### Check the finished folder
+
+```text
+your-mod/
+  mod.json
+  editor/
+    toybox.json
+    strings.json
+  entities/
+    panel.decl
+  meshes/
+    panel.bmodel
+  materials/
+    panel.decl
+    icons/
+      panel.decl
+  images/
+    panel.bimage
+    icons/
+      panel.bimage
+```
+
+## 4. Refresh and place
+
+1. In **Mods**, press **Refresh** after saving all files. Resolve any reported errors.
+2. Open the SnapMap editor and find **My Props** in the Toybox. Select **Wall Panel** and place it. Check the icon and description before placement, then verify scale, orientation, materials and collision in Object Mode and Play.
+3. If the tile is missing, check the entity path and the tab ID. If labels are missing, compare the three keys with `editor/strings.json`. If only the icon is missing, check both files under `icons/`. A missing surface texture uses the model's own material path.
+
+If you only want to swap the mesh on a placed prop, skip step 3. Open the mod's **Files**, select the mesh and copy **Model name** into that prop's model field. This leaves the Toybox unchanged.
 
 ## Other outputs
 
