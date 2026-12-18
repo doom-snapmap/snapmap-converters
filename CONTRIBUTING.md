@@ -1,18 +1,20 @@
-# Building and testing
+# Contributing to Snapmap Converters
 
-Use Python 3.12 from the repository root. The packager uses the standard library. None of the build steps require a running game, a private repository or an installed copy of Snapmap+.
+The build combines each command with the shared binary writers adapted from Doomforge. It produces standalone ZIPs so that people can use one converter at a time. If you just want to convert an asset, [pick a converter](README.md#pick-a-converter) and use its download.
 
-## Build one tool
+Run the commands below from the repository root with Python 3.12. The packager uses the standard library. You can build the ZIPs without a running game, a private repository or an installed copy of Snapmap+.
+
+## Build a single converter
 
 ```powershell
 py -3.12 build.py --help
-py -3.12 build.py bmodel texture
+py -3.12 build.py texture
 Expand-Archive .\dist\individual\doom2016-texture.zip .\dist\try
 py -3.12 -m pip install "numpy>=1.26" "Pillow>=10"
 py -3.12 .\dist\try\doom2016-texture\texture.py --help
 ```
 
-A partial build goes to `dist/individual` by default. You can use `--out` for another directory. A complete build owns its own checksums and bundle, so keep the partial output separate. Only `vmtr` and the full suite need the C++ compiler.
+This creates `dist/individual/doom2016-texture.zip`. You can also name several converters, for example `py -3.12 build.py bmodel texture`. Use `--out` for another directory. Keep partial builds separate from the full suite so its checksums stay valid. Only `vmtr` and the full suite need the C++ compiler.
 
 ## Build the suite
 

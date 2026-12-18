@@ -4,11 +4,13 @@ Start with finished assets exported from the software you use. Keep your source 
 
 ## 1. Start with a mod folder
 
-If you already have a mod, keep its original `mod.json` and skip to step 2. For a new mod, open `%LOCALAPPDATA%\snapmap-plus\mods` in File Explorer. Create a folder called `workshop`. Inside it, save a plain UTF-8 file called `mod.json`. Check the file extension if Windows hides it.
+The examples use `your-mod` as the folder name. Replace it with your own mod's folder name throughout. If you already have a mod, keep its original `mod.json` and go straight to the PowerShell command below.
+
+For a new mod, open `%LOCALAPPDATA%\snapmap-plus\mods` in File Explorer. Create your mod folder and save a plain UTF-8 file called `mod.json` inside it. Check the file extension if Windows hides it.
 
 ```json
 {
-  "name": "Workshop Props",
+  "name": "Your Mod",
   "description": "Props for my map",
   "author": "Your name"
 }
@@ -16,10 +18,10 @@ If you already have a mod, keep its original `mod.json` and skip to step 2. For 
 
 In Snapmap+, open **Mods** and press **Refresh** once. Snapmap+ adds a permanent ID in `snapmap-plus.salt`. Leave it in place. The converters read that ID when they need to write a reference inside a binary file. They do not create the mod, change its descriptor or place entities.
 
-Set the destination once in PowerShell. Substitute your existing folder name if needed.
+Set the destination once in PowerShell. Use the folder name on disk, which can differ from the display name in `mod.json`.
 
 ```powershell
-$mod = "$env:LOCALAPPDATA\snapmap-plus\mods\workshop"
+$mod = "$env:LOCALAPPDATA\snapmap-plus\mods\your-mod"
 ```
 
 ## 2. Choose the files your prop needs
@@ -40,7 +42,7 @@ py bmodel.py cabinet.obj $mod --material models/mapobjects/prop/arcademachine
 ```
 
 ```text
-workshop/
+your-mod/
   mod.json
   meshes/
     cabinet.bmodel
@@ -58,7 +60,7 @@ py bmodel.py panel.obj $mod --material materials/panel
 ```
 
 ```text
-workshop/
+your-mod/
   mod.json
   images/
     panel.bimage
@@ -82,7 +84,7 @@ py animation.py robot.glb $mod --name idle --skeleton "$mod\meshes\robot.bmd6skl
 ```
 
 ```text
-workshop/
+your-mod/
   mod.json
   meshes/
     robot.bmd6model

@@ -19,8 +19,6 @@ Pick the ZIP for your asset. Extract it, open its README and run the script from
 | [Toybox icon](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-icon.zip) | Transparent artwork | 256 x 256 BC3 .bimage and GUI material |
 | [Sound effect](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-wem.zip) | PCM16 WAV | Wwise IMA .wem media for a bank workflow |
 
-See [Assemble a Snapmap+ mod](https://github.com/doom-snapmap/snapmap-converters/blob/main/MOD-FOLDERS.md) for folder layouts and step-by-step commands.
-
 ## Choosing a texture workflow
 
 **For a stock material**, use its complete logical name in a model's material slot or pass `--material` when cooking the model. A valid stock reference lets Snapmap+ request the shipped material. Use the inspector to check the embedded name. For example, a cabinet with the surface name `models/mapobjects/prop/arcademachine` and correct UVs can reuse the installed material. Copying a stock declaration to `materials/` creates a new mod-local identity. A map-specific lightmap, unique page or shader may still need extra work.
@@ -42,3 +40,7 @@ Use Python 3.12. Install model support with `py -m pip install numpy assimp-py==
 These packages were tested offline with synthetic meshes, motion and images, an installed PC game, and the Snapmap+ mod builder. In-game rendering and playback of the new samples have not been tested. Compare a download against [SHA256SUMS.txt](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/SHA256SUMS.txt) using `Get-FileHash .\doom2016-md6.zip -Algorithm SHA256`. Each converter runs independently while the game is closed.
 
 Find new versions on [GitHub](https://github.com/doom-snapmap/snapmap-converters) and ask questions on [Discord](https://discord.gg/QEcFfxSF24).
+
+## Assemble your mod
+
+The **[Snapmap+ mod assembly guide](https://github.com/doom-snapmap/snapmap-converters/blob/main/MOD-FOLDERS.md)** shows where each output goes, how to connect a model to a stock or custom material, and how to pair an MD6 model with an animation. It includes complete folder layouts and the steps to refresh and place your assets in Snapmap+.

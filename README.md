@@ -8,7 +8,7 @@ Convert models, animation, artwork and sound effects into DOOM (2016) assets for
 
 1. Pick a ZIP below. If you downloaded the bundle, extract it and then extract the ZIP for the converter you want.
 2. Open the included `README.md` for setup, examples, supported options and limits. Use 64-bit Python 3.12. No Blender installation is required. Only `vmtr` includes a Windows x64 helper.
-3. Run the script from the extracted folder, for example `py bmodel.py chair.obj`. Output goes to `out/` unless you give a second path. See **[Assemble a Snapmap+ mod](MOD-FOLDERS.md)** for complete examples with a stock prop, a custom texture and an animated model.
+3. Run the script from the extracted folder, for example `py bmodel.py chair.obj`. Output goes to `out/` unless you give a second path.
 
 ### Convert a finished asset
 
@@ -21,7 +21,7 @@ py animation.py robot.fbx --name idle
 py texture.py sign.png --material
 ```
 
-Each example assumes the matching script is in the current folder. Use `--help` to see its options. For Snapmap+ models with embedded mod references, read the [folder guide](MOD-FOLDERS.md) before converting. Finish the geometry, rigging and motion in your authoring software before export. Each command converts the asset you give it.
+Each example assumes the matching script is in the current folder. Use `--help` to see its options. Finish the geometry, rigging and motion in your authoring software before export. If the model references assets in your mod, use the mod folder as the destination or pass `--mod` so the converter can read its ID.
 
 ## Pick a converter
 
@@ -60,10 +60,12 @@ An isolated campaign prop can keep its stock material if the mesh carries the co
 
 Use [MD6](converters/md6/README.md) for the mesh and skeleton, then [animation](converters/animation/README.md) for each action from the same rig. Keep the scale, mod descriptor and skeleton path consistent. Use a material suitable for skinned geometry. An OBJ has no skeletal tracks. Playing a clip requires a game-side animation request.
 
-## Work on the tools
+## Contributing
 
-This repository contains the source used to assemble the ZIPs. To build one converter, run `py -3.12 build.py texture` at the repository root and extract `dist/individual/doom2016-texture.zip`. See [Building and testing](BUILDING.md) for the full suite, tests and native build. The binary writers are adapted from Doomforge and run independently.
+See the [contributor guide](CONTRIBUTING.md) to change a converter, build its ZIP or run the tests. Questions and feedback are welcome on [Discord](https://discord.gg/QEcFfxSF24).
 
-Tests cover synthetic scenes, motion, images and sound effects. Local checks also exercise an installed PC texture atlas and the Snapmap+ mod builder. In-game rendering and playback still need verification in Object Mode and Play. Use trusted inputs and keep backups.
+The project is [MIT licensed](LICENSE). The modified JPEG XR library in `native/idjxr` retains its [BSD 2-Clause license](native/idjxr/LICENSE). No game assets are included.
 
-Questions and feedback are welcome on [Discord](https://discord.gg/QEcFfxSF24). The project is [MIT licensed](LICENSE). The modified JPEG XR library in `native/idjxr` retains its [BSD 2-Clause license](native/idjxr/LICENSE). No game assets are included.
+## Assemble your mod
+
+The **[Snapmap+ mod assembly guide](MOD-FOLDERS.md)** shows where each output goes, how to connect a model to a stock or custom material, and how to pair an MD6 model with an animation. It includes complete folder layouts and the steps to refresh and place your assets in Snapmap+.
