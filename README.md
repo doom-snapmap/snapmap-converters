@@ -2,13 +2,13 @@
 
 Convert models, animation, artwork and sound effects into DOOM (2016) assets for SnapMap mods. Each download contains one Python script, its own guide and the source you need to understand or modify it. You can run a converter with the game closed.
 
-**[Download all 14 converters](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-community-converters.zip)** Â· [Browse releases](https://github.com/doom-snapmap/snapmap-converters/releases) Â· [SHA-256 checksums](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/SHA256SUMS.txt) Â· [Discord](https://discord.gg/QEcFfxSF24)
+**[Download all 14 converters](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/doom2016-community-converters.zip)** &middot; [Browse releases](https://github.com/doom-snapmap/snapmap-converters/releases) &middot; [SHA-256 checksums](https://github.com/doom-snapmap/snapmap-converters/releases/latest/download/SHA256SUMS.txt) &middot; [Discord](https://discord.gg/QEcFfxSF24)
 
 ## Start here
 
 1. Pick a ZIP below. If you downloaded the bundle, extract it and then extract the ZIP for the converter you want.
 2. Open the included `README.md` for setup, examples, supported options and limits. Use 64-bit Python 3.12. No Blender installation is required. Only `vmtr` includes a Windows x64 helper.
-3. Run `py tool.py input` from the extracted folder. Output goes to `out/` unless you give a second path. See **[Assemble a Snapmap+ mod](MOD-FOLDERS.md)** for complete examples with a stock prop, a custom texture and an animated model.
+3. Run the script from the extracted folder, for example `py bmodel.py chair.obj`. Output goes to `out/` unless you give a second path. See **[Assemble a Snapmap+ mod](MOD-FOLDERS.md)** for complete examples with a stock prop, a custom texture and an animated model.
 
 ### Convert a finished asset
 
@@ -21,7 +21,7 @@ py animation.py robot.fbx --name idle
 py texture.py sign.png --material
 ```
 
-Each example assumes the matching script is in the current folder. Use `--help` to see its options. For Snapmap+ models with embedded mod references, read the [folder guide](MOD-FOLDERS.md) before converting. The converters leave modeling, rigging, material authoring and mod setup to you.
+Each example assumes the matching script is in the current folder. Use `--help` to see its options. For Snapmap+ models with embedded mod references, read the [folder guide](MOD-FOLDERS.md) before converting. Finish the geometry, rigging and motion in your authoring software before export. Each command converts the asset you give it.
 
 ## Pick a converter
 
