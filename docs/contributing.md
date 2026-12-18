@@ -1,6 +1,6 @@
 # Contributing to Snapmap Converters
 
-The build combines each command with the shared binary writers adapted from Doomforge. It produces standalone ZIPs so that people can use one converter at a time. If you just want to convert an asset, [pick a converter](README.md#pick-a-converter) and use its download.
+The build combines each command with the shared binary writers adapted from Doomforge. It produces standalone ZIPs so that people can use one converter at a time. If you just want to convert an asset, [pick a converter](../README.md#pick-a-converter) and use its download.
 
 Run the commands below from the repository root with Python 3.12. The packager uses the standard library. You can build the ZIPs without a running game, a private repository or an installed copy of Snapmap+.
 
@@ -54,7 +54,7 @@ The atlas test reads four installed surfaces at mip 2 by default and checks the 
 
 ## Update the downloads
 
-Edit the converter source and its guide on `main`. Keep the converter list and examples in the root `README.md`. The build uses it for the offline README too. Edit `MOD-FOLDERS.md` for the mod assembly instructions.
+Edit the converter source and its guide on `main`. Keep the converter list and examples in the root `README.md`. The build uses it for the offline README too. Edit [the mod assembly guide](mod-assembly.md) in `docs/` to update the instructions in the bundle.
 
 After a push to `main`, the Windows workflow builds and tests the ZIPs. A separate job updates the `downloads` branch with the tested packages, bundle, checksums and guides. The links in the README always point to that branch. Pull requests only run the build and tests.
 

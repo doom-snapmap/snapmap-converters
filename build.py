@@ -12,6 +12,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 COMMANDS = ROOT / "converters"
+MOD_GUIDE = "docs/mod-assembly.md"
 DOWNLOADS = "https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/"
 
 # Each recipe names the input helpers followed by its format modules in definition order.
@@ -139,12 +140,12 @@ def bundle_readme(packages):
     repo = "https://github.com/doom-snapmap/snapmap-converters"
     text = re.sub(r"\[[^\]]+\]\(" + re.escape(bundle_link) + r"\)", f"[Project on GitHub]({repo})", text)
     text = text.replace(DOWNLOADS, "")
-    for item in [*packages, "SHA256SUMS.txt", "MOD-FOLDERS.md"]:
+    for item in [*packages, "SHA256SUMS.txt", MOD_GUIDE]:
         if f"]({item})" not in text:
             raise ValueError(f"Missing README link to {item}")
     # Source guides and licenses live on main. Only the assembly guide is a separate local file.
     source = repo + "/blob/main/"
-    return re.sub(r"\]\((?=converters/|native/|CONTRIBUTING\.md\)|LICENSE\))", "](" + source, text)
+    return re.sub(r"\]\((?=converters/|native/|docs/contributing\.md\)|LICENSE\))", "](" + source, text)
 
 
 def package(out, names):
@@ -158,12 +159,13 @@ def package(out, names):
     # A partial build must never replace the complete bundle or checksums.
     if set(names) == set(TOOLS):
         checks = "".join(f"{hashlib.sha256(data).hexdigest()}  {key}\n" for key, data in packages.items())
-        guide = "MOD-FOLDERS.md"
-        packages.update({"SHA256SUMS.txt": checks, "README.md": bundle_readme(packages), guide: read(ROOT / guide)})
+        packages.update({"SHA256SUMS.txt": checks, "README.md": bundle_readme(packages), MOD_GUIDE: read(ROOT / MOD_GUIDE)})
         bundle = "doom2016-community-converters"
         packages[bundle + ".zip"] = archive(bundle, packages, ZIP_STORED)
     out.mkdir(exist_ok=True, parents=True)
     for name, data in packages.items():
+        if "/" in name:
+            (out / name).parent.mkdir(exist_ok=True, parents=True)
         (out / name).write_bytes(data.encode("utf-8") if isinstance(data, str) else data)
     print(f"Built {len(names)} converters in {out.resolve()}")
 

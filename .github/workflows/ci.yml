@@ -35,7 +35,8 @@ jobs:
           name: doom2016-converters
           path: |
             dist/*.zip
-            dist/*.md
+            dist/README.md
+            dist/docs/mod-assembly.md
             dist/SHA256SUMS.txt
           if-no-files-found: error
           compression-level: 0
@@ -73,8 +74,11 @@ jobs:
             echo "A newer push superseded this build."
             exit 0
           fi
-          cp "$src"/doom2016-*.zip "$src"/{README.md,MOD-FOLDERS.md,SHA256SUMS.txt} .
-          git add -- doom2016-*.zip README.md MOD-FOLDERS.md SHA256SUMS.txt
+          cp "$src"/doom2016-*.zip "$src"/{README.md,SHA256SUMS.txt} .
+          mkdir -p docs
+          cp "$src"/docs/mod-assembly.md docs/
+          git rm -q --ignore-unmatch -- MOD-FOLDERS.md
+          git add -- doom2016-*.zip README.md docs/mod-assembly.md SHA256SUMS.txt
           if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

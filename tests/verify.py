@@ -19,6 +19,8 @@ from PIL import Image
 from fixture import samples
 
 HERE = Path(__file__).resolve().parent
+MOD_GUIDE = "docs/mod-assembly.md"
+SOURCE = "https://github.com/doom-snapmap/snapmap-converters/blob/main/"
 EXPECTED = {"bmodel", "md6", "animation", "rebind", "breakable", "particle", "collision",
             "texture", "material", "vmtr", "cubemap", "decal", "icon", "wem"}
 
@@ -54,10 +56,11 @@ def verify_guides(bundle):
         if not url.startswith("https://"):
             assert prefix + url in bundle.namelist(), url
     assert {f"doom2016-{tool}.zip" for tool in EXPECTED} <= set(links)
-    assert links[-1] == "MOD-FOLDERS.md"
+    assert links[-1] == MOD_GUIDE
+    assert SOURCE + "docs/contributing.md" in links
 
     # Read the example's files directly from the Markdown so the test follows the printed instructions.
-    guide = bundle.read(prefix + "MOD-FOLDERS.md").decode("utf-8")
+    guide = bundle.read(prefix + MOD_GUIDE).decode("utf-8")
     sections = dict(re.findall(r"^### Create `([^`]+)`\n(.*?)(?=^##|\Z)", guide, re.M | re.S))
 
     def example(path):
@@ -92,12 +95,13 @@ def verify(args, temp):
         assert (scripts[name].parent / "LICENSE").is_file()
         command([sys.executable, "-I", "-S", scripts[name], "--help"], temp)
         assert "bpy" not in scripts[name].read_text(encoding="utf-8")
-        assert "Quick command" in (scripts[name].parent / "README.md").read_text(encoding="utf-8")
+        readme = (scripts[name].parent / "README.md").read_text(encoding="utf-8")
+        assert "Quick command" in readme
+        assert SOURCE + MOD_GUIDE in readme
     assert set(scripts) == EXPECTED
     with ZipFile(args.dist / "doom2016-community-converters.zip") as bundle:
         verify_guides(bundle)
-        for item in [*scripts.values(), args.dist / "README.md", args.dist / "MOD-FOLDERS.md", args.dist / "SHA256SUMS.txt"]:
-            key = item.parent.name + ".zip" if item.suffix == ".py" else item.name
+        for key in [*(script.parent.name + ".zip" for script in scripts.values()), "README.md", MOD_GUIDE, "SHA256SUMS.txt"]:
             assert bundle.read("doom2016-community-converters/" + key) == (args.dist / key).read_bytes()
 
     bimage = load_script(scripts["texture"])

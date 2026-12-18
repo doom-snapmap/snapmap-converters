@@ -62,10 +62,10 @@ Use [MD6](converters/md6/README.md) for the mesh and skeleton, then [animation](
 
 ## Contributing
 
-See the [contributor guide](CONTRIBUTING.md) to change a converter, build its ZIP or run the tests. Questions and feedback are welcome on [Discord](https://discord.gg/QEcFfxSF24).
+See the [contributor guide](docs/contributing.md) to change a converter, build its ZIP or run the tests. Questions and feedback are welcome on [Discord](https://discord.gg/QEcFfxSF24).
 
 The binary writers are adapted from Doomforge. The project is [MIT licensed](LICENSE). The modified JPEG XR library in `native/idjxr` retains its [BSD 2-Clause license](native/idjxr/LICENSE). No game assets are included.
 
 ## Assemble your mod
 
-The **[Snapmap+ mod assembly guide](MOD-FOLDERS.md)** shows where each output goes, how to connect a model to a stock or custom material, and how to pair an MD6 model with an animation. Follow the Wall Panel example to create a Toybox tab, tile, icon and labels using `entities/panel.decl`, `editor/toybox.json` and `editor/strings.json`.
+The **[Snapmap+ mod assembly guide](docs/mod-assembly.md)** shows where each output goes, how to connect a model to a stock or custom material, and how to pair an MD6 model with an animation. Follow the Wall Panel example to create a Toybox tab, tile, icon and labels using `entities/panel.decl`, `editor/toybox.json` and `editor/strings.json`.

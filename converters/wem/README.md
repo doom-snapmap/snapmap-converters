@@ -29,7 +29,7 @@ Run from the extracted folder. The first path is the input. The optional second 
 
 The script creates directories automatically. It checks all destination names before replacing any files. If you repeat a conversion, choose a fresh folder or add `--force` to replace the named outputs. Keep source and output separate. Check the printed paths and file sizes. For options, use `--help` in place of the input arguments.
 
-Keep the converted WEM with your sound bank project. The [mod folder guide](https://github.com/doom-snapmap/snapmap-converters/blob/main/MOD-FOLDERS.md) covers the files Snapmap+ accepts.
+Keep the converted WEM with your sound bank project. The [mod folder guide](https://github.com/doom-snapmap/snapmap-converters/blob/main/docs/mod-assembly.md) covers the files Snapmap+ accepts.
 
 ## Reading the code
 
