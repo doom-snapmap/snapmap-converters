@@ -1,0 +1,265 @@
+"""Exercise the extracted downloads in a temporary folder. Blender and installed PC textures are optional."""
+import argparse
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import wave
+from zipfile import ZipFile
+
+import numpy as np
+from PIL import Image
+
+HERE = Path(__file__).resolve().parent
+EXPECTED = {"bmodel", "md6", "animation", "rebind", "breakable", "particle", "collision",
+            "texture", "material", "vmtr", "cubemap", "decal", "icon", "wem"}
+
+
+def load_script(path):
+    # Read each output with its own packaged parser. No source tree is on the converter's path.
+    spec = importlib.util.spec_from_file_location("test_" + path.stem, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def first_pixel(data):
+    # Decode a BC3 block with Pillow for an independent color check.
+    return Image.frombytes("RGBA", (16, 16), data, "bcn", 3).getpixel((0, 0))
+
+
+def command(argv, root, *, success=True):
+    result = subprocess.run(argv, cwd=root, capture_output=True, text=True, errors="replace", timeout=300)
+    if (result.returncode == 0) != success:
+        raise RuntimeError(f"{argv}\n{result.stdout[-1800:]}\n{result.stderr[-1800:]}")
+    return result.stdout
+
+
+def verify(args, temp):
+    checked = set()
+    scripts = {}
+    for entry in (args.dist / "SHA256SUMS.txt").read_text().splitlines():
+        checksum, filename = entry.split()
+        path = args.dist / filename
+        assert hashlib.sha256(path.read_bytes()).hexdigest() == checksum
+        name = path.stem.removeprefix("doom2016-")
+        with ZipFile(path) as archive:
+            assert archive.testzip() is None
+            assert all(item.startswith(path.stem + "/") and ".." not in item.split("/") for item in archive.namelist())
+            archive.extractall(temp)
+        scripts[name] = temp / path.stem / (name + ".py")
+        assert (scripts[name].parent / "README.md").stat().st_size > 1200
+        assert (scripts[name].parent / "LICENSE").is_file()
+        command([sys.executable, "-I", scripts[name], "--help"], temp)
+    assert set(scripts) == EXPECTED
+    with ZipFile(args.dist / "doom2016-community-converters.zip") as bundle:
+        for item in [*scripts.values(), args.dist / "README.md", args.dist / "SHA256SUMS.txt"]:
+            key = item.parent.name + ".zip" if item.suffix == ".py" else item.name
+            assert bundle.read("doom2016-community-converters/" + key) == (args.dist / key).read_bytes()
+
+    bimage = load_script(scripts["texture"])
+    bmodel = load_script(scripts["bmodel"])
+    ima = load_script(scripts["wem"])
+    anim = load_script(scripts["animation"])
+    assert (scripts["vmtr"].parent / "native/idjxr/LICENSE").is_file()
+    if sys.platform == "win32":
+        # Let Windows release the DLL when the child exits, before removing the temporary folder.
+        probe = "import runpy, sys; runpy.run_path(sys.argv[1])['dll']().hdp_decode"
+        command([sys.executable, "-I", "-c", probe, scripts["vmtr"]], temp)
+
+    def sample(raw):
+        clip = anim.AnimBlob(anim.parse_container(raw)["blob"], ">")
+        return [anim.decode_frame(clip, i, "msb_stored", "contiguous") for i in range(clip.h["numFrames"])]
+
+    blender = [args.blender, "--background", "--factory-startup", "--disable-autoexec",
+               "--python-exit-code", "1", "--python"]
+
+    def run(tool, source, *options, scene=False, success=True, dest="out"):
+        cmd = [*blender, scripts[tool], "--"] if scene else [sys.executable, "-I", scripts[tool]]
+        output = command([*cmd, source, dest, *options], temp, success=success)
+        if success:
+            checked.add(tool)
+        print(f"{tool} {source} {'passed' if success else 'rejected as expected'}", flush=True)
+        return output
+
+    folder = temp / "out"
+
+    def read(path):
+        return (folder / path).read_bytes()
+
+    (temp / "mod.json").write_text(json.dumps({"name":"Test", "snapmap-plus":{"format":2,"salt":"demo1234"}}))
+    art = Image.new("RGBA", (17, 79), (204, 100, 10, 200))
+    art.save(temp / "orange.png")
+    Image.new("RGB", (16, 16), (128, 128, 255)).save(temp / "n.png")
+    for fmt, fmt_id in [("bc1", 10), ("bc3", 11), ("bc7", 23), ("rgba8", 3)]:
+        src = "n.png" if fmt_id == 10 else "orange.png"
+        run("texture", src, "--name", fmt, "--format", fmt, "--material")
+        image = bimage.parse(read(f"images/{fmt}.bimage"))
+        assert image.fmt == fmt_id
+        for m in image.mips:
+            size = m.width*m.height*4 if fmt_id == 3 else ((m.width+3)//4)*((m.height+3)//4)*(8 if fmt_id == 10 else 16)
+            assert len(m.data) == size
+        if fmt_id == 3:
+            assert image.mips[0].data == art.tobytes()
+    run("texture", "orange.png", "--name", "glow", "--emissive", "1", "--single")
+    run("texture", "orange.png", "--format", "bc1", success=False)
+    run("texture", "orange.png", "--name", "../bad", success=False)
+    run("texture", "orange.png", "--name", "bc3", success=False)
+    run("icon", "orange.png")
+    tile = bimage.parse(read("images/icons/orange.bimage"))
+    assert (tile.width, tile.height, tile.fmt, len(tile.mips)) == (256, 256, 11, 1)
+    assert b'guiblend' in read("materials/icons/orange.decl")
+    run("material", "orange.png", "--normal", "n.png", "--orm", "orange.png", "--name", "paint")
+    assert b'outsidenonvmtr' in read("materials/paint.decl")
+    normal = bimage.parse(read("images/paint_normal.bimage"))
+    pix = first_pixel(normal.mips[0].data)
+    assert abs(pix[1]-128) <= 4 and pix[2] > 250 and pix[3] == 128
+    run("decal", "n.png", "--normal", "n.png", "--specular", "n.png")
+    assert read("atlases/decals/decals/n.bimage") == read("images/decals/n.bimage")
+    assert bimage.parse(read("images/decals/n.bimage")).fmt == 23
+    (temp / "sky").mkdir()
+    for i, stem in enumerate(bimage.CUBE_FACES):
+        Image.new("RGB", (16, 16), (i*40, 50, 10)).save(temp / "sky" / (stem + ".png"))
+    run("cubemap", "sky", "--sky")
+    cube = bimage.parse(read("images/sky.bimage"))
+    assert cube.texture_type == 2 and len(cube.mips) == 18
+    for i, mip in enumerate(cube.mips[:6]):
+        assert abs(first_pixel(mip.data)[0]-i*40) < 8
+    for height in [24, 64]:
+        (temp / "body.json").write_text(json.dumps({"radius":12, "height":height}))
+        run("collision", "body.json", "--force")
+        shape = read("collision/body.bcm")
+        assert shape[:4] == shape[-4:] == b"BCM8" and struct.unpack_from(">I", shape, 57)[0] == 7
+    pcm = np.zeros((301, 2), np.int16)
+    pcm[64, 0], pcm[128, 1] = 5000, -3111
+    with wave.open(str(temp / "tap.wav"), "wb") as output:
+        output.setparams((2, 2, 48000, 301, "NONE", ""))
+        output.writeframes(pcm.tobytes())
+    run("wem", "tap.wav")
+    media = ima.parse_wem(read("tap.wem"))
+    assert media['rate'] == 48000 and media['channels'] == 2
+    assert np.array_equal(ima.decode(media["data"], 2, 301)[::64], pcm[::64])
+
+    (temp / "nod.json").write_text(json.dumps({"profile":"mp_male", "num_frames":3,
+        "rotations":{"head":[[0,0,0,1],[.087156,0,0,.996195],[0,0,0,1]]}}))
+    run("animation", "nod.json")
+    assert len(sample(read("animations/nod.bmd6anim"))) == 3
+
+    # Mimic an isolated stock prop with one inline surface and an empty remap table.
+    stock = "models/mapobjects/prop/arcademachine"
+    corners = [(0, 0, 0), (0, 1, 0), (1, 0, 0)]
+    verts = [bmodel.make_vertex(p, p[:2], [128, 128, 255, 0], [255, 128, 128, 0]) for p in corners]
+    draw = bmodel.DrawSurface(stock.encode(), verts, [0, 1, 2], (0, 0, 0), (1, 1, 0))
+    raw = bmodel.emit_surfaces(bmodel.EDITOR_HEADER, [draw])
+    raw = raw[:-(20 + len(stock))] + bytes(4)
+    (temp / "triangle.bmodel").write_bytes(raw)
+    assert stock in run("rebind", "triangle.bmodel")
+    assert not (folder / "meshes/triangle.bmodel").exists()
+    run("rebind", "triangle.bmodel", "--replace", stock + "=materials/paint", "--mod", "mod.json")
+    result = bmodel.parse_surfaces(read("meshes/triangle.bmodel"))
+    assert not result["ranges"] and result["surfaces"][0]["material"] == b"mods/demo1234/paint"
+    assert result["surfaces"][0]["verts"] == verts
+
+    if args.blender:
+        command([*blender, HERE / "fixture.py", "--", temp], temp)
+        md6 = load_script(scripts["md6"])
+        dmodel = load_script(scripts["breakable"])
+        # Export the same rig in three formats. Check winding, scale, weights and sampled motion.
+        for ext in ("obj", "fbx", "glb", "gltf"):
+            source = "cube.obj" if ext == "obj" else "arm." + ext
+            run("bmodel", source, "--name", ext, "--slot", "Paint=materials/paint", "--mod", "mod.json", scene=True)
+            static = bmodel.parse_surfaces(read(f"meshes/{ext}.bmodel"))["surfaces"][0]
+            assert static["material"] == b"mods/demo1234/paint" and static["ni"] == 36
+            pts = np.array([struct.unpack_from(">3f", v) for v in static["verts"]])
+            normals = np.array([list(v[20:23]) for v in static["verts"]]) / 127.5 - 1
+            ids = np.array(static["indices"]).reshape(-1, 3)
+            a, b, c = pts[ids].transpose(1,0,2)
+            assert np.all(np.sum(np.cross(b-a, c-a) * normals[ids[:,0]], axis=1) < 0)
+            assert np.allclose(np.ptp(pts, axis=0), 1/.01905, atol=.001)
+            clip = [] if ext == "obj" else ["--clip", f"move=clips/{ext}"]
+            run("md6", source, "--name", f"rig/{ext}", "--mod", "mod.json", *clip, scene=True)
+            target = f"meshes/rig/{ext}.bmd6skl"
+            skel = read(target)
+            joints = md6.joint_table(skel)
+            mesh = md6.parse_mesh(read(f"meshes/rig/{ext}.bmd6model"))
+            assert mesh.skeleton_name == f"md6/mods/demo1234/rig/{ext}.md6skl".encode()
+            if ext == "obj":
+                assert joints == [("origin", -1)]
+                continue
+            assert f"animations/clips/{ext}.md6anim".encode() in read(f"meshes/rig/{ext}.md6.decl")
+            assert joints == [("origin", -1), ("stand", 0), ("lever", 1)], joints
+            vertex = mesh.meshes[0].verts
+            assert vertex[28:30] == bytes((2, 1)) and abs((vertex[27]&127)/254-.25)<.003
+            run("animation", source, "--name", f"clips/{ext}", "--mod", "mod.json", "--rig", f"rig/{ext}",
+                "--skeleton", "out/"+target, "--fps", "30", scene=True)
+            raw = read(f"animations/clips/{ext}.bmd6anim")
+            c = anim.parse_container(raw)
+            assert c["skel"] == mesh.skeleton_name and struct.unpack_from(">H", c["blob"], 0x92)[0] == md6._parse(skel)["crc"]
+            frames = sample(raw)
+            positions = np.array([t[2] for _, t in frames])
+            distance = np.linalg.norm(positions - positions[0], axis=1)
+            rot = np.array([r[2] for r, _ in frames])
+            angle = 2*np.arccos(np.clip(np.abs(rot @ rot[0]), 0, 1))
+            print(ext, len(frames), distance.max(), distance[-1], angle.max(), angle[-1], flush=True)
+            assert abs(len(frames)-71) <= 2 and abs(distance.max()-.6/.01905) < .4 and abs(distance[-1]-.25/.01905) < .4
+            assert abs(angle.max()-.6)<.01 and abs(angle[-1]-.25)<.01
+        run("rebind", "out/meshes/obj.bmodel", "--name", "fixed", "--replace", "mods/demo1234/paint=colors/white")
+        repaired = bmodel.parse_surfaces(read("meshes/fixed.bmodel"))
+        assert repaired["ranges"][0][0] == repaired["surfaces"][0]["material"] == b"colors/white"
+        run("rebind", "out/meshes/obj.bmodel", "--replace", "c:/placeholder=colors/white", success=False)
+        for suffix in ("obj", "mtl"):
+            data = (temp / f"cube.{suffix}").read_text()
+            (temp / f"auto.{suffix}").write_text(data.replace("cube.mtl", "auto.mtl").replace("Paint", stock))
+        run("bmodel", "auto.obj", scene=True)
+        assert bmodel.parse_surfaces(read("meshes/auto.bmodel"))["surfaces"][0]["material"] == stock.encode()
+        run("bmodel", "auto.obj", "--name", "bad", "--material", "c:/placeholder", scene=True, success=False)
+        run("breakable", "cube.obj", scene=True)
+        broken = dmodel.parse(read("meshes/cube.dmodel"))
+        assert len(broken.hulls) == 1 and len(broken.hulls[0].verts) == 8
+        run("particle", "cube.obj", scene=True)
+        magic, stamp, n = struct.unpack_from(">4sII", read("meshes/cube.pmodel"))
+        assert magic == b"\x01LMP" and n == 24
+        (temp / "custom.json").write_text(json.dumps({"num_frames":3, "translations":{"lever":[[0,0,0],[1,2,3],[0,0,0]]}}))
+        run("animation", "custom.json", "--skeleton", "out/meshes/rig/fbx.bmd6skl", "--mod", "mod.json", "--rig", "rig/fbx")
+        assert sample(read("animations/custom.bmd6anim"))[1][1][2] == [1,2,3]
+    else:
+        print("Skipping Blender imports. Supply --blender to include scene conversions.")
+        for key in ("md6", "particle", "breakable", "bmodel"):
+            scripts.pop(key)
+
+    if args.vt:
+        for path in ("textures/exterior/walls/ind_panels_exterior_wc", "textures/mp/mp_graphite/ca_mp_graphite_hangar_trim_y",
+                     "models/mapobjects/doors/industrial/industrial_airlock_sm_frame_org", "models/mapobjects/prop/arcademachine"):
+            name = path.split("/")[-1]
+            result = run("vmtr", args.vt, path, "--mip", str(args.mip), "--name", name)
+            print(result.splitlines()[1])
+            image = bimage.parse(read(f"images/{name}_albedo.bimage"))
+            assert image.width == (3840 if path.startswith("textures/") else 1920) >> args.mip
+            assert len(set(image.mips[0].data)) > 128
+    else:
+        print("Skipping installed atlas samples. Supply --vt to include them.")
+        scripts.pop("vmtr")
+    assert set(scripts) == checked
+    print("Passed:", len(checked), sorted(checked))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dist", type=Path)
+    parser.add_argument("--blender", type=Path)
+    parser.add_argument("--vt", type=Path)
+    parser.add_argument("--mip", type=int, default=2)
+    options = parser.parse_args()
+    if not __debug__:
+        parser.error("Run tests without -O so assertions are enabled")
+    if options.vt:
+        options.vt = options.vt.resolve()
+    if options.blender and options.blender.exists():
+        options.blender = options.blender.resolve()
+    with TemporaryDirectory(prefix="assets-") as work:
+        verify(options, Path(work))

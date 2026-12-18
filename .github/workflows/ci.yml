@@ -1,0 +1,40 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  converters:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: Check for packaged assets in source
+        shell: pwsh
+        run: |
+          $unexpected = git ls-files | Where-Object { $_ -notmatch '(\.py|\.md|\.ps1|\.yml|\.h|\.c|/LICENSE|^LICENSE|^\.gitignore|^\.gitattributes)$' }
+          if ($unexpected) { throw "Unexpected files in source tree`n$unexpected" }
+      - name: Install test dependencies
+        run: python -m pip install "numpy>=1.26" "Pillow>=10"
+      - name: Build all packages from source
+        run: python build.py
+      - name: Test the extracted downloads
+        run: python tests/verify.py dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: doom2016-converters
+          path: |
+            dist/*
+            !dist/doom2016-community-converters.zip
+          if-no-files-found: error
+          compression-level: 0

@@ -1,0 +1,53 @@
+# Building and testing
+
+Use Python 3.12 from the repository root. The packager uses the standard library. None of the build steps require a running game, a private repository or an installed copy of Snapmap+.
+
+## Build one tool
+
+```powershell
+py -3.12 build.py --help
+py -3.12 build.py bmodel texture
+Expand-Archive .\dist\individual\doom2016-texture.zip .\dist\try
+py -3.12 -m pip install "numpy>=1.26" "Pillow>=10"
+py -3.12 .\dist\try\doom2016-texture\texture.py --help
+```
+
+A partial build goes to `dist/individual` by default. You can use `--out` for another directory. A complete build owns its own checksums and bundle, so keep the partial output separate. Only `vmtr` and the full suite need the C++ compiler.
+
+## Build the suite
+
+On Windows x64, install Visual Studio 2022 Build Tools with **Desktop development with C++** and a Windows SDK. The native build uses `vswhere` to find the x64 compiler or reuses an x64 Developer PowerShell. It compiles the decoder from the included source in a temporary directory.
+
+```powershell
+py -3.12 build.py
+py -3.12 -m pip install "numpy>=1.26" "Pillow>=10"
+py -3.12 tests\verify.py dist
+```
+
+The build produces 14 ZIPs, `SHA256SUMS.txt`, a catalog and `doom2016-community-converters.zip` under `dist`. The SHA-256 list covers the individual packages. The bundle contains those same packages, the catalog and the list. To check a ZIP, compare `Get-FileHash .\dist\doom2016-texture.zip -Algorithm SHA256` with its entry.
+
+The default test loads all 14 commands from extracted archives, checks the bundle, loads the native decoder on Windows and exercises nine converters with synthetic inputs. The tests verify image blocks, cube face order, collision headers, an animation clip, Wwise channel order and material replacement. They also check rejected inputs and overwrite protection.
+
+## Optional integration checks
+
+Point `--blender` at Blender 5.3 and `--vt` at the installed PC game's `virtualtextures` directory. Either option can be used alone.
+
+```powershell
+py -3.12 tests\verify.py dist --blender "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --vt "D:\Games\DOOM\virtualtextures"
+```
+
+Blender runs in a fresh background process. The fixture creates an OBJ cube and a two-bone animated rig in FBX, GLB and glTF. The tests read the cooked data back and check dimensions, winding, material paths, joint order, weights, skeleton compatibility, sampled motion, breakable geometry and particle counts.
+
+The atlas test reads four installed surfaces at mip 2 by default and checks the dimensions and pixel data. The game installation is read-only. All samples and converted files stay in a temporary directory. The tests do not verify rendering or gameplay.
+
+## Make a change
+
+- Edit `converters/<name>/command.py` for options and conversion logic. Update the adjacent `README.md` for authors.
+- Edit `src/` for shared input, output and scene handling. Edit `src/formats/` for the binary layouts and codecs. The `TOOLS` table in `build.py` lists the dependencies in assembly order.
+- In commands and helpers, keep imports above `# ---` and Python definitions below it. Format files use the imports provided by the command and helpers. The assembled script contains the complete implementation.
+- Keep Python comments and function or class docstrings to one or two lines. The module header can be longer. Explain the reason for an operation when the file layout or math would be hard to infer.
+- Put a small synthetic regression case in `tests/verify.py`. Keep game files, personal mods, compiled binaries and downloads out of Git. Preserve the license in `native/idjxr`.
+
+## Distribute an update
+
+Rebuild the entire suite from the commit being published and run the checks above. Upload the 14 individual ZIPs, the bundle and `SHA256SUMS.txt` to the same GitHub release. Keep the names stable so the download links in the project README follow the latest release. The build workflow verifies the packages on Windows and stores test artifacts. It never publishes a release automatically.

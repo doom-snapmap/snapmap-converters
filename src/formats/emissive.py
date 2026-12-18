@@ -1,0 +1,16 @@
+TAIL = (
+    "lightprojatlasscalebias\t0.000000\n"
+    "lightfalloffatlasscalebias\t0.000000\n"
+    "decalsatlasalbedoscalebias\t0.000000\n"
+    "decalsatlasspecularscalebias\t0.000000\n"
+    "decalsatlasnormalscalebias\t0.000000\n"
+    "virtualtexturefeedbackfloat\t{ 1.000000, 2048.000000, 245760.000000, 16.000000 }\n"
+    "physicalfilterparms\tphysicalvmtrfilterparms\n"
+    "minlodmap\t_black\n"
+    "pagetablemap\t_vmtrpagetable\n"
+    "physicalmappingsmap\t_physicalvmtrmappings\n"
+    "physicalpagesmaparray0\t_physicalvmtrpages0\n"
+    "physicalpagesmaparray1\t_physicalvmtrpages0\n"
+    "physicalpagesmap4\t_black\n"
+    "physicalpagesprtmap4\t_black\n"
+)
