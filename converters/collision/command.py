@@ -4,7 +4,13 @@ from functools import cache
 import numpy as np
 # ---
 def configure():
-    return arguments("Convert capsule or sphere dimensions in a JSON file to a BCM8 collision model.")
+    p = arguments("Convert capsule or sphere dimensions in a JSON file to a BCM8 collision model.")
+    return describe(
+        p,
+        'JSON file with {"radius": <units>, "height": <units>} in DOOM units',
+        "collision/<name>.bcm",
+        r"py collision.py capsule.json .\my-mod --name actors/robot",
+    )
 
 
 def convert(args):

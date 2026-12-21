@@ -6,13 +6,21 @@ def configure():
     p.add_argument("--clip", action="append", default=[], metavar="ALIAS=STEM",
                    help="declare a matching animation, e.g. idle=robot/idle, repeatable")
     p.add_argument("--limit-weights", action="store_true", help="keep the four strongest influences per vertex")
-    return p
+    return describe(
+        p,
+        "Rigged FBX, GLB or glTF, or rigid OBJ",
+        "meshes/<name>.bmd6model, meshes/<name>.bmd6skl, meshes/<name>.md6.decl",
+        "py md6.py robot.glb",
+        r"py md6.py robot.fbx .\my-mod --name actors/robot --material materials/robot/body --clip idle=robot/idle",
+    )
 
 
 def bindings(draw, rig, args):
     mesh = draw.mesh
     weights = [[] for _ in range(mesh.num_vertices)]
     for bone in mesh.bones:
+        if not bone.num_weights:
+            continue
         joint = rig.names.index(bone.node_name or bone.name)
         for vertex, weight in zip(bone.weight_vertex_ids, bone.weights, strict=True):
             if not math.isfinite(weight) or weight < 0:
@@ -62,8 +70,11 @@ def convert(args):
         materials[key] = d.material.encode()
         surfaces.append(dict(name=key, verts=verts, idx=d.faces.ravel().tolist(),
                              target_joint_window=(low, high - low + 1)))
-    model, _ = build_2016(surfaces, skeleton_path(args), b"", real_bindings=True,
-                          num_skl_joints=len(rig.names), material_of=materials)
+    model, (bmin, bmax) = build_2016(surfaces, skeleton_path(args), b"", real_bindings=True,
+                                     num_skl_joints=len(rig.names), material_of=materials)
+    span = max(b - a for a, b in zip(bmin, bmax))
+    if args.scale != 1.0 and span > 1000.0:
+        print(f"Warning: cooked model spans {span:.0f} DOOM units. Pass --scale 1 if exported in game units.")
     body = serialize_mesh(model)
     if serialize_mesh(parse_mesh(body)) != body:
         raise ValueError("Mesh readback failed")

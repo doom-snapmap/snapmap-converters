@@ -3,10 +3,17 @@ from dataclasses import dataclass
 # ---
 def configure():
     p = arguments("Inspect a static BMODEL or replace exact material references in a copy.")
-    p.add_argument("--replace", action="append", default=[], metavar="OLD=NEW")
+    p.add_argument("--replace", action="append", default=[], metavar="OLD=NEW",
+                   help="replace an exact embedded material name, repeatable")
     p.add_argument("--mod", type=Path, help="destination mod folder or mod.json for materials/... names")
     p.set_defaults(prepare=select_mod)
-    return p
+    return describe(
+        p,
+        "Cooked static inline .bmodel",
+        "Printed material list, or meshes/<name>.bmodel when --replace is used",
+        "py rebind.py prop.bmodel",
+        r"py rebind.py prop.bmodel .\my-mod --replace models/old/mat=materials/props/new_mat",
+    )
 
 
 def convert(args):

@@ -2,7 +2,13 @@ import wave
 import numpy as np
 # ---
 def configure():
-    return arguments("Encode a signed 16-bit PCM WAV sound effect as Wwise IMA media.")
+    p = arguments("Encode a signed 16-bit PCM WAV sound effect as Wwise IMA media.")
+    return describe(
+        p,
+        "Uncompressed 16-bit PCM WAV (1, 2, 3, 4 or 6 channels)",
+        "<name>.wem (Wwise IMA ADPCM)",
+        "py wem.py roar.wav out --name monster_roar",
+    )
 
 
 def convert(args):

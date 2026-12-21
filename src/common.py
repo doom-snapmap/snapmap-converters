@@ -8,12 +8,68 @@ import struct
 import sys
 import tempfile
 # ---
+def _option_label(action):
+    if not action.option_strings:
+        return action.dest
+    flags = ", ".join(action.option_strings)
+    if action.nargs == 0:
+        return flags
+    if action.metavar:
+        meta = action.metavar
+    elif action.choices is not None:
+        items = list(action.choices)
+        meta = "|".join(map(str, items)) if len(items) <= 5 else f"{items[0]}..{items[-1]}"
+    else:
+        meta = action.dest.upper()
+    return f"{flags} {meta}"
+
+
+def render_help(p):
+    """Format a structured console guide with uses, examples and aligned options."""
+    prog = Path(p.prog or sys.argv[0]).name
+    lines = [f"{prog} - {p.description}"]
+    inputs, writes, examples = getattr(p, "_guide", ("", "", ()))
+    if inputs or writes:
+        lines.append("\nUses")
+        if inputs:
+            lines.append(f"  Input    {inputs}")
+        if writes:
+            lines.append(f"  Writes   {writes}")
+    pos = " ".join(f"[{a.dest}]" if a.nargs == "?" else f"<{a.dest}>"
+                   for a in p._actions if not a.option_strings)
+    lines.extend(["\nUsage", "  " + f"py {prog} {pos} [options]".replace("  ", " "), f"  py {prog} help"])
+    if examples:
+        lines.append("\nExamples")
+        lines.extend(f"  {ex}" for ex in examples)
+    rows = []
+    for action in p._actions:
+        if "-h" in action.option_strings:
+            continue
+        note = action.help or ""
+        if note[:1].islower():
+            note = note[:1].upper() + note[1:]
+        if action.default not in (None, False, [], ()) and action.option_strings and "default" not in note.lower():
+            note = f"{note} (default: {action.default})".strip()
+        rows.append((_option_label(action), note))
+    rows.append(("-h, --help, help", "Show this help guide and exit"))
+    width = max(22, max(len(label) for label, _ in rows) + 3)
+    lines.append("\nOptions")
+    lines.extend(f"  {label:<{width}}{note}".rstrip() for label, note in rows)
+    return "\n".join(lines) + "\n"
+
+
+def describe(p, inputs, writes, *examples):
+    p._guide = (inputs, writes, examples)
+    return p
+
+
 def arguments(description):
     p = argparse.ArgumentParser(description=description, allow_abbrev=False)
     p.add_argument("source", type=Path, help="source file or directory")
     p.add_argument("output", type=Path, nargs="?", default=Path("out"), help="destination folder (default: out)")
     p.add_argument("--name", help="relative asset name without extension, defaults to source stem")
     p.add_argument("--force", action="store_true", help="replace existing output files")
+    p.format_help = lambda: render_help(p)
     return p
 
 
@@ -67,7 +123,7 @@ def normalized_name(stem):
 def run():
     try:
         p = configure()
-        if not sys.argv[1:]:
+        if not sys.argv[1:] or sys.argv[1].lower() in ("help", "-h", "--help", "/?"):
             p.print_help()
             return
         args = p.parse_args()

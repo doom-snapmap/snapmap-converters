@@ -10,7 +10,14 @@ def configure():
     p.add_argument("--start", type=int, help="first sample, inclusive")
     p.add_argument("--end", type=int, help="last sample, inclusive")
     p.add_argument("--fps", type=int, help="output samples per second (default 30)")
-    return p
+    return describe(
+        p,
+        "FBX, GLB or glTF with a baked armature action, or sampled JSON tracks",
+        "animations/<name>.bmd6anim",
+        "py animation.py robot.glb --name robot/idle",
+        r"py animation.py robot.fbx out --mod .\my-mod\mod.json --name robot/idle --rig actors/robot --skeleton out\meshes\actors\robot.bmd6skl",
+        "py animation.py nod.json out --name gestures/nod",
+    )
 
 
 def json_tracks(args):
@@ -132,6 +139,8 @@ def mesh_bounds(scene, rig):
             for bone in mesh.bones or [None]:
                 points, index = vertices, i
                 if bone is not None:
+                    if not bone.num_weights:
+                        continue
                     index = rig.nodes[rig.names.index(bone.node_name or bone.name)]
                     offset = np.array(bone.offset_matrix)
                     points = vertices[np.asarray(bone.weight_vertex_ids, dtype=int)]
@@ -158,13 +167,33 @@ def scene_tracks(args):
     if len(matches) != 1:
         raise ValueError(f"Select one clip with --action. Available names: {[clip.name for clip in clips]}")
     clip = matches[0]
-    channels = {}
+    rig_nodes = {name: idx for name, idx in zip(rig.names, rig.nodes) if idx >= 0}
+    used = set(rig_nodes.values()) | {i for i, n in enumerate(scene.nodes) if n.meshes}
+    for idx in list(used):
+        cur = scene.nodes[idx].parent
+        while cur >= 0 and cur not in used:
+            used.add(cur)
+            cur = scene.nodes[cur].parent
+    channels, seen = {}, set()
     for channel in clip.channels:
         name = channel.node_name
-        if name in channels or sum(n.name == name for n in scene.nodes) != 1:
+        if name in seen:
             raise ValueError(f"Ambiguous or missing node {name!r}. Use distinct node names.")
-        channels[name] = tuple(source_keys(channel, k, w) for k, w in
-                               (("position", 3), ("rotation", 4), ("scaling", 3)))
+        seen.add(name)
+        if name in rig_nodes:
+            hits = [rig_nodes[name]]
+        else:
+            hits = [i for i, n in enumerate(scene.nodes) if n.name == name]
+            if len(hits) > 1:
+                narrow = [i for i in hits if i in used]
+                if narrow:
+                    hits = narrow
+            if len(hits) > 1 and not any(i in used for i in hits):
+                continue
+        if len(hits) != 1:
+            raise ValueError(f"Ambiguous or missing node {name!r}. Use distinct node names.")
+        channels[hits[0]] = tuple(source_keys(channel, k, w) for k, w in
+                                  (("position", 3), ("rotation", 4), ("scaling", 3)))
     # FBX uses ticks per second and glTF typically uses milliseconds. Ignore leading time offsets.
     times = [track[0] for group in channels.values() for track in group if track is not None and len(track[0]) > 1]
     if not times:
@@ -195,8 +224,8 @@ def scene_tracks(args):
     for frame in range(first, last+1):
         tick = begin + (finish-begin)*(frame-1)/(length-1)
         matrices = []
-        for node in scene.nodes:
-            keys = channels.get(node.name)
+        for i, node in enumerate(scene.nodes):
+            keys = channels.get(i)
             local = animated_matrix(keys, tick, node.local) if keys else node.local
             parent = matrices[node.parent] if node.parent >= 0 else scene.basis
             matrices.append(parent @ local)

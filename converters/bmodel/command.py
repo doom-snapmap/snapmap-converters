@@ -1,7 +1,14 @@
 import binascii
 # ---
 def configure():
-    return model_options("Convert a scene to a static DOOM 2016 BMODEL.")
+    p = model_options("Convert a scene to a static DOOM 2016 BMODEL.")
+    return describe(
+        p,
+        "OBJ, FBX, GLB or glTF static geometry",
+        "meshes/<name>.bmodel",
+        "py bmodel.py cabinet.obj",
+        r"py bmodel.py panel.fbx .\my-mod --name props/panel --material materials/props/panel",
+    )
 
 
 def convert(args):

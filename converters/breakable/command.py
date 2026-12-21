@@ -3,8 +3,14 @@ import zlib
 # ---
 def configure():
     p = model_options("Cook rigid mesh objects as DOOM 2016 breakable pieces.")
-    p.add_argument("--collision-material", default="textures/common/collision/collision_metal")
-    return p
+    p.add_argument("--collision-material", default="textures/common/collision/collision_metal",
+                   help="engine collision material path")
+    return describe(
+        p,
+        "OBJ, FBX, GLB or glTF with separate rigid 3D piece objects",
+        "meshes/<name>.dmodel, decls/breakable/<name>.decl",
+        r"py breakable.py crate_pieces.fbx .\my-mod --name props/crate --material materials/props/crate",
+    )
 
 
 def convert(args):

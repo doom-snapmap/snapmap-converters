@@ -1,7 +1,13 @@
 from collections import defaultdict
 # ---
 def configure():
-    return model_options("Convert low-poly geometry to a static DOOM 2016 particle mesh.", materials=False)
+    p = model_options("Convert low-poly geometry to a static DOOM 2016 particle mesh.", materials=False)
+    return describe(
+        p,
+        "Low-poly OBJ, FBX, GLB or glTF (up to 34 quads, single material)",
+        "meshes/<name>.pmodel",
+        r"py particle.py shard.obj .\my-mod --name fx/shard",
+    )
 
 
 def convert(args):

@@ -10,7 +10,13 @@ def configure():
     gloss.add_argument("--smoothness", type=Path, help="smoothness in red, already encoded")
     gloss.add_argument("--roughness", type=Path, help="linear roughness in red")
     p.add_argument("--orm", type=Path, help="packed roughness (G) and metalness (B)")
-    return p
+    return describe(
+        p,
+        "Base color image plus optional normal, specular/metallic and smoothness/roughness/ORM maps",
+        "materials/<name>.decl and four images/<name>_*.bimage maps",
+        r"py material.py albedo.png .\my-mod --normal normal.png --orm orm.png --name props/panel",
+        r"py material.py albedo.png .\my-mod --normal normal.png --roughness rough.png --metallic metal.png",
+    )
 
 
 def encode_srgb(linear):

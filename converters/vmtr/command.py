@@ -6,7 +6,13 @@ def configure():
     p.add_argument("material", help="full material name from the atlas")
     p.add_argument("--mip", type=int, default=0, choices=range(0, 10), help="0 for full resolution, 1 for half, etc.")
     p.set_defaults(prepare=lambda args: args.material.split("/")[-1])
-    return p
+    return describe(
+        p,
+        "Installed DOOM 2016 virtualtextures directory and full atlas material path",
+        "materials/<name>.decl and four images/<name>_*.bimage maps",
+        r'py vmtr.py "D:\SteamLibrary\steamapps\common\DOOM\virtualtextures" out models/mapobjects/prop/arcademachine',
+        r'py vmtr.py "D:\Games\DOOM\virtualtextures" .\my-mod textures/exterior/walls/ind_panels_exterior_wc --mip 1',
+    )
 
 
 @cache

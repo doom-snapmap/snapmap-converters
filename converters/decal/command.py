@@ -3,7 +3,12 @@ def configure():
     p = arguments("Cook a BC7 decal, its companion image and projection material.")
     p.add_argument("--normal", type=Path, help="tangent-space RGB, with opacity copied from diffuse")
     p.add_argument("--specular", type=Path, help="specular image")
-    return p
+    return describe(
+        p,
+        "Transparent diffuse image plus optional --normal and --specular maps",
+        "atlases/decals/decals/<name>*.bimage, images/decals/<name>*.bimage, materials/decals/<name>.decl",
+        r"py decal.py scorch.png .\my-mod --normal scorch_n.png --specular scorch_s.png --name fx/scorch",
+    )
 
 
 def convert(args):

@@ -23,15 +23,66 @@ def get_rig(scene, target=None):
     if len(armatures) > 1:
         raise ValueError("Export one armature per file.")
     selected = set(bind)
-    if not selected and target:
-        # A motion-only export can still identify joints using its target skeleton.
-        selected.update(name for name, _ in joint_table(target) if name.lower() != "origin")
+    target_parents = {}
+    if target:
+        table = joint_table(target)
+        target_parents = {name: table[parent][0] for name, parent in table if parent >= 0}
+        if not selected:
+            # A motion-only export can still identify joints using its target skeleton.
+            selected.update(name for name, _ in table if name.lower() != "origin")
+    allowed = set(range(len(scene.nodes)))
+    if len(armatures) == 1:
+        arm_roots = [i for i, n in enumerate(scene.nodes) if n.name in armatures]
+        if len(arm_roots) == 1:
+            sub = set()
+            for i, node in enumerate(scene.nodes):
+                if node.parent == arm_roots[0] or node.parent in sub:
+                    sub.add(i)
+            if sub:
+                allowed = sub
+    has_hints = any(getattr(scene.nodes[i], "is_joint", False) for i in allowed)
+    ancestors_of_selected = set()
+    for i in allowed:
+        if scene.nodes[i].name in selected:
+            cur = scene.nodes[i].parent
+            while cur >= 0:
+                ancestors_of_selected.add(cur)
+                cur = scene.nodes[cur].parent
+    grouped = {}
+    for i in sorted(allowed):
+        node = scene.nodes[i]
+        if node.name in selected:
+            grouped.setdefault(node.name, []).append(i)
+        elif selected and node.name.lower() == "origin" and not any(s.lower() == "origin" for s in selected):
+            grouped.setdefault(node.name, []).append(i)
     matches = {}
-    for i, node in enumerate(scene.nodes):
-        if node.name in selected or node.name.lower() == "origin" and selected:
-            if node.name in matches:
-                raise ValueError(f"Duplicate joint name {node.name!r}. Give every joint a unique name.")
-            matches[node.name] = i
+    for key, cands in grouped.items():
+        if len(cands) > 1 and has_hints:
+            narrow = [i for i in cands if getattr(scene.nodes[i], "is_joint", False)]
+            if narrow:
+                cands = narrow
+        if len(cands) > 1:
+            narrow = [i for i in cands if not scene.nodes[i].meshes]
+            if narrow:
+                cands = narrow
+        if len(cands) > 1 and key in target_parents:
+            want_parent = target_parents[key]
+            narrow = []
+            for i in cands:
+                cur = scene.nodes[i].parent
+                while cur >= 0 and "$AssimpFbx$" in scene.nodes[cur].name:
+                    cur = scene.nodes[cur].parent
+                if cur >= 0 and scene.nodes[cur].name == want_parent:
+                    narrow.append(i)
+            if narrow:
+                cands = narrow
+        if len(cands) > 1:
+            narrow = [i for i in cands if i in ancestors_of_selected]
+            if narrow:
+                cands = narrow
+        if len(cands) > 1 or key in matches:
+            raise ValueError(f"Duplicate joint name {key!r}. Give every joint a unique name.")
+        matches[key] = cands[0]
     if selected - matches.keys():
         raise ValueError(f"Missing joint nodes: {sorted(selected - matches.keys())[:5]}")
     joints = set(matches.values())

@@ -93,7 +93,9 @@ def verify(args, temp):
         scripts[name] = temp / path.stem / (name + ".py")
         assert (scripts[name].parent / "README.md").stat().st_size > 1200
         assert (scripts[name].parent / "LICENSE").is_file()
-        command([sys.executable, "-I", "-S", scripts[name], "--help"], temp)
+        help_flag = command([sys.executable, "-I", "-S", scripts[name], "--help"], temp)
+        help_cmd = command([sys.executable, "-I", "-S", scripts[name], "help"], temp)
+        assert help_flag == help_cmd and all(s in help_cmd for s in ("\nUses\n", "\nExamples\n", "\nOptions\n")), name
         assert "bpy" not in scripts[name].read_text(encoding="utf-8")
         readme = (scripts[name].parent / "README.md").read_text(encoding="utf-8")
         assert "Quick command" in readme
@@ -290,6 +292,36 @@ def verify(args, temp):
     (temp / "custom.json").write_text(json.dumps({"num_frames":3, "translations":{"lever":[[0,0,0],[1,2,3],[0,0,0]]}}))
     run("animation", "custom.json", "--skeleton", "out/meshes/rig/glb.bmd6skl", "--mod", "mod.json", "--rig", "rig/glb")
     assert sample(read("animations/custom.bmd6anim"))[1][1][2] == [1,2,3]
+
+    # Attach-tag empties sharing a bone's name must not collide with joints or animation tracks.
+    tagged = json.loads((temp / "arm.gltf").read_text())
+    tagged["nodes"].append({"name": "lever", "extras": {"doomAttachTag": True, "joint": "lever"}})
+    tagged["nodes"][2]["children"] = [len(tagged["nodes"]) - 1]
+    (temp / "arm_tagged.gltf").write_text(json.dumps(tagged))
+    run("md6", "arm_tagged.gltf", "--name", "rig/tagged", "--mod", "mod.json")
+    assert md6.joint_table(read("meshes/rig/tagged.bmd6skl")) == [("origin", -1), ("stand", 0), ("lever", 1)]
+    run("animation", "arm_tagged.gltf", "--name", "clips/tagged", "--mod", "mod.json", "--rig", "rig/tagged",
+        "--skeleton", "out/meshes/rig/tagged.bmd6skl", "--fps", "30")
+    assert len(sample(read("animations/clips/tagged.bmd6anim"))) == len(frames)
+
+    # Two actual skin joints sharing a name must still be rejected.
+    dup_joints = json.loads((temp / "arm.gltf").read_text())
+    dup_joints["nodes"][1]["name"] = "lever"
+    (temp / "arm_dup.gltf").write_text(json.dumps(dup_joints))
+    run("md6", "arm_dup.gltf", "--name", "rig/dup", "--mod", "mod.json", success=False)
+
+    # Legacy Snapmap+ game-unit GLTFs keep 1.0 units; meter-marked Snapmap+ GLTFs apply UNITS_PER_METRE.
+    legacy_gltf = json.loads((temp / "arm.gltf").read_text())
+    legacy_gltf["asset"]["generator"] = "SnapMap+ Asset Workbench"
+    (temp / "legacy_sm.gltf").write_text(json.dumps(legacy_gltf))
+    run("bmodel", "legacy_sm.gltf", "--name", "legacy_sm", "--slot", "Paint=colors/white")
+    legacy_pts = np.array([struct.unpack_from(">3f", v) for v in bmodel.parse_surfaces(read("meshes/legacy_sm.bmodel"))["surfaces"][0]["verts"]])
+    assert np.allclose(np.ptp(legacy_pts, axis=0), 1., atol=.001)
+    legacy_gltf["nodes"][0]["extras"] = {"doomUnits": "meters"}
+    (temp / "meters_sm.gltf").write_text(json.dumps(legacy_gltf))
+    run("bmodel", "meters_sm.gltf", "--name", "meters_sm", "--slot", "Paint=colors/white")
+    meter_pts = np.array([struct.unpack_from(">3f", v) for v in bmodel.parse_surfaces(read("meshes/meters_sm.bmodel"))["surfaces"][0]["verts"]])
+    assert np.allclose(np.ptp(meter_pts, axis=0), 1/.01905, atol=.001)
 
     if args.vt:
         for path in ("textures/exterior/walls/ind_panels_exterior_wc", "textures/mp/mp_graphite/ca_mp_graphite_hangar_trim_y",

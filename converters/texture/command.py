@@ -14,12 +14,19 @@ def bc7_levels(image, single):
 
 def configure():
     p = arguments("Cook a 2D DOOM 2016 texture.")
-    p.add_argument("--format", choices=["bc1", "bc3", "bc7", "rgba8"], default="bc3")
+    p.add_argument("--format", choices=["bc1", "bc3", "bc7", "rgba8"], default="bc3",
+                   help="block compression or uncompressed RGBA8")
     p.add_argument("--single", action="store_true", help="write the base level only")
     style = p.add_mutually_exclusive_group()
     style.add_argument("--material", action="store_true", help="also write an unlit textureonly material")
     style.add_argument("--emissive", type=positive, help="write an emissive material at the given intensity")
-    return p
+    return describe(
+        p,
+        "PNG, TGA, JPG or WebP image",
+        "images/<name>.bimage (and optional materials/<name>.decl)",
+        r"py texture.py sign.png .\my-mod --name props/sign --material",
+        r"py texture.py glow.png .\my-mod --name fx/glow --emissive 2.5",
+    )
 
 
 def convert(args):

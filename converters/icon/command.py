@@ -3,7 +3,12 @@ def configure():
     p = arguments("Fit artwork to a transparent 256 px Toybox tile and write its GUI material.")
     p.add_argument("--fraction", type=positive, default=0.92, help="maximum art span as a fraction of 256")
     p.add_argument("--canvas", action="store_true", help="use an already framed 256 x 256 input unchanged")
-    return p
+    return describe(
+        p,
+        "Transparent PNG, TGA or WebP artwork",
+        "images/icons/<name>.bimage (256x256 BC3) and materials/icons/<name>.decl",
+        r"py icon.py render.png .\my-mod --name hellknight",
+    )
 
 
 def convert(args):
