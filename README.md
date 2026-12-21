@@ -8,13 +8,14 @@ Convert models, animation, artwork and sound effects into DOOM (2016) assets for
 
 1. Pick a ZIP below. If you downloaded the bundle, extract it and then extract the ZIP for the converter you want.
 2. Open the included `README.md` for setup, examples, supported options and limits. Use 64-bit Python 3.12. No Blender installation is required. Only `vmtr` includes a Windows x64 helper.
-3. Run the script from the extracted folder, for example `py bmodel.py chair.obj`. Output goes to `out/` unless you give a second path.
+3. Run the script from the extracted folder, for example `py bmodel.py chair.obj`, or run `py bmodel.py help` to print its uses, examples and options. Output goes to `out/` unless you give a second path.
 
 ### Convert a finished asset
 
 Install the dependencies once in PowerShell. For models and clips use `py -m pip install numpy assimp-py==1.2.0`. For images use `py -m pip install numpy Pillow`. The [Assimp reader](https://github.com/ranjian0/assimp_py) reads exported geometry, weights and baked actions directly. If you have multiple Python versions, replace `py` with `py -3.12` throughout.
 
 ```powershell
+py md6.py help
 py bmodel.py chair.obj
 py md6.py robot.fbx --clip idle=idle
 py animation.py robot.fbx --name idle
