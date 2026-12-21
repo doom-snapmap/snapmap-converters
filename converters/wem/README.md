@@ -27,7 +27,7 @@ Use the WEM as media input for a compatible Wwise bank-building workflow. A loos
 
 Run from the extracted folder. The first path is the input. The optional second path is the destination folder. It defaults to `out/`. Quote paths containing spaces. Use `--name props/chair` for a nested asset. Use lowercase ASCII letters, digits, underscores and hyphens, with forward slashes between folders. Leave off the extension. By default, spaces and punctuation in the input stem become underscores and letters become lowercase.
 
-The script creates directories automatically. It checks all destination names before replacing any files. If you repeat a conversion, choose a fresh folder or add `--force` to replace the named outputs. Keep source and output separate. Check the printed paths and file sizes. For options, use `--help` in place of the input arguments.
+The script creates directories automatically. It checks all destination names before replacing any files. If you repeat a conversion, choose a fresh folder or add `--force` to replace the named outputs. Keep source and output separate. Check the printed paths and file sizes. Run `py wem.py help` (or `--help`) in place of the input arguments to print its uses, examples and options.
 
 Keep the converted WEM with your sound bank project. The [mod folder guide](https://github.com/doom-snapmap/snapmap-converters/blob/main/docs/mod-assembly.md) covers the files Snapmap+ accepts.
 

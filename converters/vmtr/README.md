@@ -14,7 +14,7 @@ Use 64-bit Python 3.12 on Windows x64. Keep `native` beside the script. Install 
 
 ```powershell
 py -m pip install "Pillow>=10" "numpy>=1.26"
-py vmtr.py --help
+py vmtr.py help
 ```
 
 ## Examples
@@ -53,7 +53,7 @@ Copy both folders to the target mod. In a mod declaration use `renderModelInfo.c
 
 Run from the extracted folder. The first path is the input. The optional second path is the destination folder. It defaults to `out/`. Quote paths containing spaces. Use `--name props/chair` for a nested asset. Use lowercase ASCII letters, digits, underscores and hyphens, with forward slashes between folders. Leave off the extension. By default, spaces and punctuation in the input stem become underscores and letters become lowercase.
 
-The script creates directories automatically. It checks all destination names before replacing any files. If you repeat a conversion, choose a fresh folder or add `--force` to replace the named outputs. Keep source and output separate. Check the printed paths and file sizes. For options, use `--help` in place of the input arguments.
+The script creates directories automatically. It checks all destination names before replacing any files. If you repeat a conversion, choose a fresh folder or add `--force` to replace the named outputs. Keep source and output separate. Check the printed paths and file sizes. Run `py vmtr.py help` (or `--help`) in place of the input arguments to print its uses, examples and options.
 
 The tool runs locally. It leaves your game and mod descriptor alone. For Snapmap+, merge the indicated output folders into your own mod beside `mod.json` and press **Refresh** in Mods. See [Mod folder examples](https://github.com/doom-snapmap/snapmap-converters/blob/main/docs/mod-assembly.md) for complete layouts. Keep paths intact. A conversion supplies assets. A usable mod still needs its own placement or other references. Keep backups of declarations you edit by hand.
 

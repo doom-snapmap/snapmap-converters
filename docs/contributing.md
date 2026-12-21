@@ -11,7 +11,7 @@ py -3.12 build.py --help
 py -3.12 build.py texture
 Expand-Archive .\dist\individual\doom2016-texture.zip .\dist\try
 py -3.12 -m pip install "numpy>=1.26" "Pillow>=10"
-py -3.12 .\dist\try\doom2016-texture\texture.py --help
+py -3.12 .\dist\try\doom2016-texture\texture.py help
 ```
 
 This creates `dist/individual/doom2016-texture.zip`. You can also name several converters, for example `py -3.12 build.py bmodel texture`. Use `--out` for another directory. Keep partial builds separate from the full suite so its checksums stay valid. Only `vmtr` and the full suite need the C++ compiler.
