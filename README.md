@@ -21,7 +21,7 @@ py animation.py robot.fbx --name idle
 py texture.py sign.png --material
 ```
 
-Each example assumes the matching script is in the current folder. Use `--help` to see its options. Finish the geometry, rigging and motion in your authoring software before export. If the model references assets in your mod, use the mod folder as the destination or pass `--mod` so the converter can read its ID.
+Each example assumes the matching script is in the current folder. Run `py <tool>.py help` (or `--help`) to see its uses, examples and options. Finish the geometry, rigging and motion in your authoring software before export. If the model references assets in your mod, use the mod folder as the destination or pass `--mod` so the converter can read its ID.
 
 ## Pick a converter
 
