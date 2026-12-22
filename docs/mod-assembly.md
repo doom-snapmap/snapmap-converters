@@ -16,7 +16,7 @@ For a new mod, open `%LOCALAPPDATA%\snapmap-plus\mods` in File Explorer. Create 
 }
 ```
 
-In Snapmap+, open **Mods** and press **Refresh** once. Snapmap+ adds a permanent ID in `snapmap-plus.salt`. Leave it in place. The converters read that ID when they need to write a reference inside a binary file. They do not create the mod, change its descriptor or place entities.
+In Snapmap+, open **Mods** and press **Refresh** once. Snapmap+ adds a permanent ID in `snapmap-plus.salt`. Leave it in place. The converters read that ID when they need to write a reference inside a binary file. The module converter can also start a new folder with its own descriptor and permanent ID. It keeps existing descriptors intact.
 
 Set the destination once in PowerShell. Use the folder name on disk, which can differ from the display name in `mod.json`.
 
@@ -25,6 +25,40 @@ $mod = "$env:LOCALAPPDATA\snapmap-plus\mods\your-mod"
 ```
 
 ## 2. Convert your assets
+
+### A room for Blueprint mode
+
+Export a room with an upward floor and inward walls. For Z-up geometry in game units, run
+
+```powershell
+py module.py hall.obj --z-up --units game --title "Main Hall" --portals none --out $mod
+py module.py --validate $mod --name hall
+```
+
+For a connected room use `--portals four_way` on a room with flat approaches and room for a centered 512 by 256 frame on each wall. For a single east opening use `--portal east,0,0`. The offsets and sill heights are in module coordinates. Use `--zones air.json` to describe occupied sound boxes in a nonconvex room. Use `--sky sky_faces` with six named cube faces to replace a horizontal roof.
+
+```text
+your-mod/
+  mod.json
+  decls/snapmoduleinfo/hall.decl
+  map-modules/
+    hall.decl
+    palettes/mega_blessed/hall.bmodel
+    hall/
+      _combo/_world.bmodel
+      _combo/world.bcm
+      hall_floor_collision.bcm
+      hall_walls_floor.bmodel
+      hall_single_surface_walls.bmodel
+      hall_wall_0.bmodel ... one per declared wall
+      hall.sbsp
+      hall.baas_monster48
+      hall.baas_monster96
+      hall.baas_monster128
+      hall.ambientsh
+```
+
+Keep the entire tree and its descriptor together. Supply any custom materials the model references. Press **Refresh** in Mods, then place the module from Blueprint. A room with no sockets needs free placement. Set a player start on a supported floor and check the resulting map in Play. The offline checks cannot audition sound, verify stock material availability or test engine routing.
 
 ### A prop that reuses a game material
 
