@@ -70,7 +70,8 @@ def _read_surface(data, offset, *, geometry=True, version=0x1b):
                 "declared vertex/index/footer regions do not fit the source body",
             )
         if not geometry:
-            return dict(material=material, nv=num_verts, ni=num_indices, vertex_start=vertex_start), index_end
+            return dict(material=material, nv=num_verts, ni=num_indices, vertex_start=vertex_start,
+                        desc=descriptor, patches=patches), index_end
         verts = [
             data[vertex_start + i * VERTEX_SIZE:
                  vertex_start + (i + 1) * VERTEX_SIZE]

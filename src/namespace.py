@@ -14,6 +14,8 @@ def select_mod(args):
 
 
 def namespace(args):
+    if getattr(args, "module_namespace", None):
+        return args.module_namespace
     if not args.mod:
         return ""
     # Text declarations use author paths. Cooked binaries must store the final engine paths.

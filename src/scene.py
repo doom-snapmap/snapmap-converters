@@ -162,6 +162,8 @@ def load_scene(args):
 
     # Convert Y-up to Z-up once, at the root. Keep local transforms for animation.
     basis = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]], dtype=float)
+    if getattr(args, "z_up", False):
+        basis = np.eye(4)
     nodes = []
     pending = [(data.root_node, -1, ())]
     while pending:

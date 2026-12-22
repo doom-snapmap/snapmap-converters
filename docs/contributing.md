@@ -6,6 +6,8 @@ Run the commands below from the repository root with Python 3.12. The packager u
 
 ## Build a single converter
 
+To try a command without extracting a ZIP, run `py build.py help module` or `py build.py run module room.bmodel --out my-mod`. This assembles and runs the same script in memory.
+
 ```powershell
 py -3.12 build.py --help
 py -3.12 build.py texture
@@ -26,11 +28,13 @@ py -3.12 -m pip install "numpy>=1.26" "Pillow>=10" assimp-py==1.2.0
 py -3.12 tests\verify.py dist
 ```
 
-The build produces 14 ZIPs, `SHA256SUMS.txt`, an offline README, the mod assembly guide and `doom2016-community-converters.zip` under `dist`. The SHA-256 list covers the individual packages. The bundle contains those same packages, the README, the mod assembly guide and the list. To check a ZIP, compare `Get-FileHash .\dist\doom2016-texture.zip -Algorithm SHA256` with its entry.
+The build produces 17 ZIPs, `SHA256SUMS.txt`, an offline README, the mod assembly guide and `doom2016-community-converters.zip` under `dist`. The SHA-256 list covers the individual packages. To check a ZIP, compare `Get-FileHash .\dist\doom2016-texture.zip -Algorithm SHA256` with its entry.
 
-The default test loads all 14 commands from extracted archives, checks the bundle, loads the native decoder on Windows and exercises 13 converters with synthetic inputs. The tests verify image blocks, cube face order, collision headers, an animation clip, Wwise channel order and material replacement. They also check rejected inputs and overwrite protection.
+The default test loads all 17 commands from extracted archives, checks the bundle, loads the native decoder on Windows and exercises 16 converters with synthetic inputs. The room checks in `tests/rooms.py` cover the collision split threshold, signed sound connections, layered navigation, doorway rotations, ambient samples and a complete module. Tests also check rejected inputs and overwrite protection.
 
 ## Optional integration checks
+
+Set `$env:DOOM_INSTALL` to your DOOM 2016 installation or its `base` folder to round-trip stock module files in memory from the PC resource indexes. This checks the original binary layouts independently of the stricter rules for new authored files. The suite skips this step when the variable is absent.
 
 The default test creates an OBJ cube and a two-bone animated rig in GLB and glTF using only Python and NumPy. It checks dimensions, winding, material paths, joint order, weights, skeleton compatibility, sampled motion, breakable geometry and particle counts.
 

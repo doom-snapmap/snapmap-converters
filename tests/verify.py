@@ -17,11 +17,12 @@ import numpy as np
 from PIL import Image
 
 from fixture import samples
+from rooms import verify_rooms
 
 HERE = Path(__file__).resolve().parent
 MOD_GUIDE = "docs/mod-assembly.md"
 SOURCE = "https://github.com/doom-snapmap/snapmap-converters/blob/main/"
-EXPECTED = {"bmodel", "md6", "animation", "rebind", "breakable", "particle", "collision",
+EXPECTED = {"bmodel", "md6", "animation", "rebind", "breakable", "particle", "collision", "sbsp", "nav", "module",
             "texture", "material", "vmtr", "cubemap", "decal", "icon", "wem"}
 
 
@@ -322,6 +323,8 @@ def verify(args, temp):
     run("bmodel", "meters_sm.gltf", "--name", "meters_sm", "--slot", "Paint=colors/white")
     meter_pts = np.array([struct.unpack_from(">3f", v) for v in bmodel.parse_surfaces(read("meshes/meters_sm.bmodel"))["surfaces"][0]["verts"]])
     assert np.allclose(np.ptp(meter_pts, axis=0), 1/.01905, atol=.001)
+
+    verify_rooms(temp, run, load_script(scripts["module"]), formats)
 
     if args.vt:
         for path in ("textures/exterior/walls/ind_panels_exterior_wc", "textures/mp/mp_graphite/ca_mp_graphite_hangar_trim_y",

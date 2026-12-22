@@ -6,6 +6,8 @@ import io
 from pathlib import Path
 import re
 import subprocess
+import sys
+import types
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
@@ -20,6 +22,8 @@ DOWNLOADS = "https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/d
 MODEL = "scene namespace geometry"
 RIG = "skeleton_magic skeleton joint_limit"
 IMAGE = "bimage bc1_bc3"
+ROOM = MODEL + " packed_basis binary room"
+MESH = "units tangents bmodel bcm"
 TOOLS = {
     "bmodel": (MODEL + " packed_basis", "units tangents bmodel"),
     "md6": (MODEL + " rig", f"units tangents {RIG} md6 skinning mesh md6_decl"),
@@ -27,11 +31,14 @@ TOOLS = {
     "rebind": ("namespace", "bmodel"),
     "breakable": (MODEL, "units tangents dmodel fragments"),
     "particle": (MODEL + " packed_basis", "units tangents particle quads"),
-    "collision": ("", "capsule"),
+    "collision": (ROOM + " portals", MESH + " capsule"),
+    "sbsp": (ROOM + " portals", MESH + " sbsp"),
+    "nav": (ROOM + " portals", MESH + " aas2"),
+    "module": (ROOM + " portals images mips levels cube", MESH + " sbsp aas2 ambientsh module_decl " + IMAGE),
     "texture": ("images mips levels", IMAGE + " bc7 emissive"),
     "material": ("images mips lit", IMAGE + " lit_decl"),
     "vmtr": ("images mips lit", IMAGE + " lit_decl atlas_index hdp page"),
-    "cubemap": ("images mips levels", IMAGE),
+    "cubemap": ("images mips levels cube", IMAGE),
     "decal": ("images", "bimage bc7 decalatlas emissive"),
     "icon": ("images mips", IMAGE + " gui"),
     "wem": ("", "wwise"),
@@ -170,8 +177,26 @@ def package(out, names):
     print(f"Built {len(names)} converters in {out.resolve()}")
 
 
+def dispatch(argv):
+    """Run the same standalone code the download contains, directly from the checkout."""
+    if not argv or argv[0] not in TOOLS:
+        raise SystemExit("Choose a converter from " + ", ".join(TOOLS))
+    name, *options = argv
+    script = name + ".py"
+    module = types.ModuleType("converter_" + name)
+    sys.modules[module.__name__] = module
+    module.__file__ = str(ROOT / script)
+    sys.argv = [script, *options]
+    exec(compile(assemble(name)[script], script, "exec"), module.__dict__)
+    module.run()
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["help"], ["run"]):
+        dispatch(sys.argv[2:3] + ["--help"] if sys.argv[1] == "help" else sys.argv[2:])
+        raise SystemExit
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.epilog = "Use build.py help TOOL for the console guide or build.py run TOOL ... to convert."
     parser.add_argument("tools", metavar="TOOL", nargs="*", help=", ".join(TOOLS))
     parser.add_argument("--out", type=Path, help="output directory, defaults to dist or dist/individual")
     args = parser.parse_args()

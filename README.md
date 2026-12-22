@@ -2,7 +2,7 @@
 
 Convert models, animation, artwork and sound effects into DOOM (2016) assets for SnapMap mods. Each download contains one Python script, its own guide and the source you need to understand or modify it. You can run a converter with the game closed.
 
-**[Download all 14 converters](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-community-converters.zip)** &middot; [SHA-256 checksums](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/SHA256SUMS.txt) &middot; [Discord](https://discord.gg/QEcFfxSF24)
+**[Download all 17 converters](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-community-converters.zip)** &middot; [SHA-256 checksums](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/SHA256SUMS.txt) &middot; [Discord](https://discord.gg/QEcFfxSF24)
 
 ## Start here
 
@@ -34,7 +34,10 @@ Each example assumes the matching script is in the current folder. Run `py <tool
 | [Material references](converters/rebind/README.md) | [rebind](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-rebind.zip) | Static inline .bmodel | Printed names or a corrected copy |
 | [Breakable](converters/breakable/README.md) | [breakable](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-breakable.zip) | Pre-fractured mesh objects | .dmodel and breakable declaration |
 | [Particle mesh](converters/particle/README.md) | [particle](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-particle.zip) | Low-poly geometry | .pmodel |
-| [Collision](converters/collision/README.md) | [collision](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-collision.zip) | JSON capsule or sphere dimensions | .bcm |
+| [Collision](converters/collision/README.md) | [collision](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-collision.zip) | Capsule or sphere JSON, scene or BMODEL | .bcm, module collision and flight boxes |
+| [Sound BSP](converters/sbsp/README.md) | [sbsp](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-sbsp.zip) | Mesh, BCM8 or acoustic zones | .sbsp |
+| [Monster navigation](converters/nav/README.md) | [nav](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-nav.zip) | Scene, BMODEL or BCM8 | Three .baas_monster files |
+| [SnapMap module](converters/module/README.md) | [module](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-module.zip) | Room mesh and optional doors | Mod folder with room, Blueprint card, collision, sound, navigation and lighting |
 | [2D texture](converters/texture/README.md) | [texture](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-texture.zip) | One image | BC1, BC3, BC7 or RGBA8 .bimage and optional unlit or emissive material |
 | [Lit static material](converters/material/README.md) | [material](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-material.zip) | Albedo, normal, specular, gloss or metal and roughness maps | Four .bimage files and a lit material |
 | [Virtual material](converters/vmtr/README.md) | [vmtr](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-vmtr.zip) | Installed PC .vmtr and .mega2 surface | Four loose maps and a lit material |
@@ -42,6 +45,18 @@ Each example assumes the matching script is in the current folder. Run `py <tool
 | [Decal](converters/decal/README.md) | [decal](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-decal.zip) | Diffuse and optional normal and specular | BC7 atlas, companion images and material |
 | [Toybox icon](converters/icon/README.md) | [icon](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-icon.zip) | Transparent artwork | 256 x 256 BC3 .bimage and GUI material |
 | [Sound effect](converters/wem/README.md) | [wem](https://raw.githubusercontent.com/doom-snapmap/snapmap-converters/downloads/doom2016-wem.zip) | PCM16 WAV | Wwise IMA .wem media for a bank workflow |
+
+## Build a room
+
+Use a room with its faces pointing into the playable space. For a Z-up OBJ measured in DOOM units, run these commands from the extracted module folder.
+
+```powershell
+py -m pip install numpy assimp-py==1.2.0 Pillow
+py module.py room.obj --z-up --scale 1 --name hall --title "Main Hall" --out my-mod
+py module.py --validate my-mod --name hall
+```
+
+The default is a standalone room. Add `--portals four_way` for a centered standard opening on each wall. Use the [module guide](converters/module/README.md) for custom apertures and lighting, or work on collision, sound and navigation separately with the tools above.
 
 ## Try a texture
 

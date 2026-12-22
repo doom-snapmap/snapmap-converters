@@ -126,7 +126,14 @@ def run():
         if not sys.argv[1:] or sys.argv[1].lower() in ("help", "-h", "--help", "/?"):
             p.print_help()
             return
-        args = p.parse_args()
+        argv = sys.argv[1:]
+        if getattr(p, "compile_mode", False) and argv[0] == "compile":
+            argv = argv[1:]
+        args = p.parse_args(argv)
+        if getattr(args, "out", None):
+            if args.output != Path("out"):
+                raise ValueError("Use either a destination folder or --out")
+            args.output = args.out
         if not args.source.exists():
             raise ValueError(f"Input not found: {args.source}")
         stem = args.source.resolve().stem

@@ -1,6 +1,6 @@
-# DOOM 2016 capsule collision converter
+# DOOM 2016 collision converter
 
-Generate a native BCM8 collision shape from two measurements. This is a centered Z-axis capsule or a sphere, suitable for a custom collision model.
+Generate a native BCM8 collision model from a mesh or from the measurements of a centered Z-axis capsule or sphere.
 
 **Quick command**
 
@@ -23,9 +23,26 @@ py collision.py body.json out --name robot/body
 
 Use DOOM units, about 52.4934 per meter. Height includes both rounded ends. A height of twice the radius creates a sphere. For a capsule, the cylindrical segment length is height minus twice the radius. Both numbers must be positive. Hull coordinates need to fit the engine's signed 16-bit quantized plane bounds.
 
-The result is `collision/robot/body.bcm`. In an articulated figure, the corresponding custom shape name is `collision/robot/body.lwo`. Set the body's location and rotation in that figure. This file supplies the collision geometry only. It does not derive a hull from an arbitrary mesh.
+The result is `collision/robot/body.bcm`. In an articulated figure, the corresponding custom shape name is `collision/robot/body.lwo`. Set the body's location and rotation in that figure.
 
 The writer mirrors eight convex sections around the origin. It prints the volume and an estimate of the maximum surface error introduced by faceting. Check those values against your expected scale before use.
+
+## Mesh and module collision
+
+```powershell
+py -m pip install numpy assimp-py==1.2.0
+py collision.py rail.bmodel
+py collision.py room.obj --z-up --scale 1 --module hall --flight=-256,-256,16,256,256,224
+py collision.py --validate out/hall
+```
+
+Use `--portals four_way` or repeat `--portal east,0,0` with `--module` for the same openings as the module and navigation commands. Flat boundary faces are cut at the specified sockets. For deeper frames, model the recess in your source mesh.
+
+Import OBJ, FBX, GLB or glTF in meters, Y-up by default, or an inline BMODEL in game units, Z-up by default. Use `--units game` or `--scale 1` for a game-unit scene. Keep faces pointed toward playable air. Use `--flip` to correct reversed winding.
+
+Single meshes write `collision/<name>.bcm`. Module mode writes `hall/_combo/world.bcm`, `hall/hall_floor_collision.bcm` and a centered `volume_flight_0.bcm` for each repeated `--flight` box, numbered from zero. Coordinates are minimum XYZ followed by maximum XYZ. Register each flight shape at its box center with a flight entity. The module converter does this automatically. The placement floor keeps upward triangles with normal Z at least 0.7, including holes and stacked levels. Repeat `--floor-slot NAME` to include an explicitly marked slope or reversed floor.
+
+Set `--contents`, `--surface-flags` and `--surface-type` globally or pass a JSON file with `--surfaces`. For example, `{"Steel":[1,0,1],"Grate":[24,16640,2]}` uses solid metal and an actor clip. Slots match the exported names. Mask bits `0x9400` are forbidden. Keep surface types within 0 through 41. Recenter the scene if the converter warns of signed-short saturation. Splitting into smaller areas preserves float positions but cannot fix out-of-range bounds. Use `--validate` with one compiled file or a folder.
 
 ## Files and troubleshooting
 

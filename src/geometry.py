@@ -30,9 +30,10 @@ def resolve_materials(args, draws):
             elif not value.startswith(("textures/", "models/", "material/", "materials/", "colors/", "mods/")):
                 raise ValueError(f"Map {draw.slot!r} with --slot or --material. Use the DOOM material name.")
         if value.startswith("materials/"):
-            if not args.mod:
+            prefix = namespace(args)
+            if not prefix:
                 raise ValueError("For materials/... supply --mod pointing to the target mod.json")
-            value = namespace(args) + asset_name(value[len("materials/"):])
+            value = prefix + asset_name(value[len("materials/"):])
         if (not re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(?:/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)*", value) or ".." in value
                 or value.lower().endswith((".decl", ".png", ".jpg", ".tga", ".dds", ".bimage"))):
             raise ValueError(f"Invalid material reference {value!r}. Supply a name without .decl.")
@@ -62,7 +63,7 @@ def read_draws(scene, args):
             if not mesh.num_faces:
                 continue
             count = mesh.num_vertices
-            if count > 65535:
+            if count > 65535 and not getattr(args, "split_draws", False):
                 raise ValueError(f"{node.name}: split this surface below 65,536 vertices including UV and normal seams")
             if mesh.num_indices != 3 * mesh.num_faces:
                 raise ValueError(f"{node.name}: export mesh faces only, without loose lines or points")
