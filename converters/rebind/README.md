@@ -14,10 +14,10 @@ With no `--replace` the command prints names and writes nothing. If a correct ca
 
 ```powershell
 py rebind.py cabinet.bmodel out --replace textures/common/missing_material=models/mapobjects/prop/arcademachine
-py rebind.py panel.bmodel out --mod .\my-mod\mod.json --replace "c:/placeholder=materials/props/panel"
+py rebind.py panel.bmodel .\my-mod --replace "c:/placeholder=materials/props/panel"
 ```
 
-Only use the second example if inspection actually lists `c:/placeholder` and your mod provides the intended replacement. A console warning alone cannot identify the correct material. The script never guesses from a filename. For a private material, `--mod` reads the permanent ID assigned after Refresh. Use the same descriptor you will install. A stock material uses its engine name without `.decl`.
+Only use the second example if inspection actually lists `c:/placeholder` and your mod provides the intended replacement. The destination supplies the permanent ID assigned after Refresh. When staging elsewhere, use `out --mod .\my-mod` instead of the mod folder. The script writes `meshes/panel.bmodel`. Use `model "meshes/panel.bmodel"` in the owning `type prop` file. A stock material uses its engine name without `.decl`.
 
 Repeat `--replace` for different old names. Every exact occurrence in the surface and material range tables is updated. The writer recalculates the changed hash and checks that vertices and indices are unchanged. The output goes to `meshes/<name>.bmodel`. Compare it in the editor and Play before replacing your working copy.
 
@@ -27,9 +27,9 @@ This supports version 0x1B inline 48-byte static surfaces with no patch table. I
 
 Run from the extracted folder. The first path is the input. The optional second path is the destination folder. It defaults to `out/`. Quote paths containing spaces. Use `--name props/chair` for a nested asset. Use lowercase ASCII letters, digits, underscores and hyphens, with forward slashes between folders. Leave off the extension. By default, spaces and punctuation in the input stem become underscores and letters become lowercase.
 
-The script creates directories automatically. It checks all destination names before replacing any files. If you repeat a conversion, choose a fresh folder or add `--force` to replace the named outputs. Keep source and output separate. Check the printed paths and file sizes. Run `py rebind.py help` (or `--help`) in place of the input arguments to print its uses, examples and options.
+Run with `--dry-run` to inspect the output paths and conflicts. Keep a copy of any hand edits before using `--force` to replace the named files. Run `py rebind.py help` (or `--help`) in place of the input arguments to print its uses, examples and options.
 
-The tool runs locally. It leaves your game and mod descriptor alone. For Snapmap+, merge the indicated output folders into your own mod beside `mod.json` and press **Refresh** in Mods. See [Mod folder examples](https://github.com/doom-snapmap/snapmap-converters/blob/main/docs/mod-assembly.md) for complete layouts. Keep paths intact. A conversion supplies assets. A usable mod still needs its own placement or other references. Keep backups of declarations you edit by hand.
+Use the folder containing `mod.json` as the destination for direct output. To stage in `out/`, copy its contents beside `mod.json`. Press **Refresh** in Mods. See [Mod folder examples](https://github.com/doom-snapmap/snapmap-converters/blob/main/docs/mod-assembly.md) for complete layouts. Keep `.build/` out of uploads. Refresh recreates it.
 
 ## Reading the code
 

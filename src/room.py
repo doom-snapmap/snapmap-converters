@@ -1,7 +1,21 @@
 import binascii
 # ---
+def prepare_component(args):
+    if not args.room:
+        return
+    if args.validate or args.name is not None or getattr(args, "module", None):
+        raise ValueError("Use --room ID with the mod root alone. Omit --name, --module and --validate.")
+    base = "map-modules/" + args.room
+    if hasattr(args, "module"):
+        args.module = base
+    args.name = base + "/" + args.room.rsplit("/", 1)[-1]
+    args.next_step = (f'Keep all components under {base}/. To check the assembled room, run '
+                      f'py module.py --validate "{args.output}" --name {args.room}')
+
+
 def room_options(title, *, render=False):
-    p = model_options(title, materials=render)
+    destination = "mod root or staging folder" if render else "component folder, or mod root with --room"
+    p = model_options(title, materials=render, destination=destination)
     p.compile_mode = True
     p.set_defaults(split_draws=True)
     p.add_argument("--out", type=Path, metavar="DIR", help="alternative to positional output")
@@ -14,6 +28,10 @@ def room_options(title, *, render=False):
                    help="also use this material slot as placement support, repeatable")
     p.add_argument("--bounds", metavar="BOX", help="override room bounds with six comma-separated coordinates")
     p.add_argument("--validate", action="store_true", help="check existing output without writing files")
+    if not render:
+        p.add_argument("--room", type=asset_name, metavar="ID",
+                       help="use the mod root as output and write under map-modules/ID/ with matching filenames")
+        p.set_defaults(prepare=prepare_component)
     return p
 
 

@@ -4,16 +4,17 @@ import dataclasses
 # ---
 def configure():
     p = scene_options(arguments("Convert an exported skeletal action or sampled JSON to a DOOM 2016 clip."))
-    p.add_argument("--rig", help="target skeleton stem, e.g. robots/arm, defaults to source stem")
+    p.add_argument("--rig", help="skeleton stem including subfolders, defaults to skeleton filename stem or source stem")
     p.add_argument("--skeleton", type=Path, help="target .bmd6skl, optional for scene input")
-    p.add_argument("--action", help="exported action name")
-    p.add_argument("--start", type=int, help="first sample, inclusive")
-    p.add_argument("--end", type=int, help="last sample, inclusive")
+    p.add_argument("--action", help="exact exported name including case, required for multiple actions")
+    p.add_argument("--start", type=int, help="first output sample, inclusive, counted from 1")
+    p.add_argument("--end", type=int, help="last output sample, inclusive, counted from 1")
     p.add_argument("--fps", type=int, help="output samples per second (default 30)")
     return describe(
         p,
         "FBX, GLB or glTF with a baked armature action, or sampled JSON tracks",
-        "animations/<name>.bmd6anim",
+        "animations/<name>.bmd6anim for animation \"animations/<name>.md6anim\" in a weapon viewmodel",
+        r'py animation.py robot.glb my-mod --action Idle --name robot/idle --rig actors/robot --skeleton my-mod\meshes\actors\robot.bmd6skl',
         "py animation.py robot.glb --name robot/idle",
         r"py animation.py robot.fbx out --mod .\my-mod\mod.json --name robot/idle --rig actors/robot --skeleton out\meshes\actors\robot.bmd6skl",
         "py animation.py nod.json out --name gestures/nod",
@@ -31,7 +32,9 @@ def json_tracks(args):
     if args.skeleton:
         if "profile" in spec:
             raise ValueError("Choose a JSON profile or --skeleton, not both")
-        prof = profile_from_bmd6skl(args.skeleton.read_bytes(), skeleton_path(args))
+        skeleton = args.skeleton.read_bytes()
+        prof = profile_from_bmd6skl(skeleton, skeleton_path(args))
+        report_joints(skeleton)
     else:
         if args.mod or args.rig:
             raise ValueError("For a custom rig pass --skeleton with --mod or --rig")
@@ -68,6 +71,7 @@ def json_tracks(args):
                                not all(type(v) is int for v in bounds) or
                                any(a > b for a, b in zip(bounds[:3], bounds[3:]))):
         raise ValueError("Use six integer bounds, minimum XYZ followed by maximum XYZ")
+    print(f"JSON tracks: {frames} source frames at {fps} fps" + ("" if "fps" in spec else " (default)"))
     return prof, frames, fps, dict(bounds=bounds, **tracks)
 
 
@@ -201,8 +205,11 @@ def scene_tracks(args):
     begin, finish = min(t[0] for t in times), max(t[-1] for t in times)
     rate = clip.ticks_per_second or 30
     fps = 30 if args.fps is None else args.fps
-    if not 1 <= fps <= 240 or rate <= 0 or finish <= begin:
+    if not 1 <= fps <= 240 or not math.isfinite(rate) or rate <= 0 or finish <= begin:
         raise ValueError("Use a nonempty clip and 1 to 240 fps.")
+    report_action(clip, times)
+    if not clip.ticks_per_second:
+        print("Using 30 ticks/s for sampling because the source clock is missing.")
     length = 1 + round((finish-begin) * fps / rate)
     first = 1 if args.start is None else args.start
     last = length if args.end is None else args.end
@@ -251,7 +258,7 @@ def scene_tracks(args):
             else:
                 tracks[name][j] = values
     bounds = [math.floor(v)-1 for v in lo] + [math.ceil(v)+1 for v in hi]
-    print(f"{clip.name}: frames {first} to {last}")
+    print(f"{display_names(clip.name, plain=True)}: frames {first} to {last}")
     return prof, frames, fps, dict(bounds=bounds, **tracks)
 
 
@@ -268,5 +275,11 @@ def convert(args):
         raise ValueError("Bounds exceed signed 16-bit units. Recenter or rescale the scene.")
     raw = build_player_clip(profile, frames, fps=fps, **tracks)
     info = verify_player_clip(raw, profile)
+    if (info["num_frames"], info["frame_rate"]) != (frames, fps):
+        raise ValueError("Cooked animation timing differs from the requested frames or fps")
     print(f"{info['skel']}: {frames} frames at {fps} fps, {info['num_frame_sets']} frame sets")
+    args.next_step = (f'Use animation "animations/{args.name}.md6anim" on the matching rig. '
+                      f'Weapon viewmodel cues use cooked frames 1 through {frames}.')
+    if not args.mod and args.rig:
+        args.next_step += " For Snapmap+, rebuild this custom clip with the target mod folder or --mod."
     return {f"animations/{args.name}.bmd6anim": raw}

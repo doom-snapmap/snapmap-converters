@@ -49,4 +49,8 @@ def convert(args):
             '{\n    stageprogram basicemissive\n' + f'    transmap "images/{args.name}.tga"\n'
             '    color { 1, 1, 1, 1 }\n    color2 { 1, 1, 1, 1 }\n'
             f'    factor {args.emissive:.6f}\n' + TAIL + '}\n')
+    if args.material or args.emissive:
+        args.next_step = f"Use materials/{args.name} on the mesh and check the surface in Play."
+    else:
+        args.next_step = f"Reference images/{args.name}.tga from the material and keep the .bimage on disk."
     return files

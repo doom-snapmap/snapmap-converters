@@ -5,6 +5,47 @@ def skeleton_path(args):
     return f"md6/{namespace(args)}{stem}.md6skl".encode("ascii")
 
 
+def display_names(value, *, plain=False):
+    # Keep spelling and punctuation, with JSON escapes only for characters the terminal cannot print.
+    text = value if plain else json.dumps(value, ensure_ascii=False)
+    try:
+        text.encode(sys.stdout.encoding or "utf-8")
+    except UnicodeEncodeError:
+        return json.dumps(value)
+    return text
+
+
+def report_action(clip, tracks=None):
+    """Describe source key timing separately from both the file clock and the output sampler."""
+    if tracks is None:
+        tracks = [getattr(channel, kind + "_key_times")
+                  for channel in clip.channels for kind in ("position", "rotation", "scaling")
+                  if getattr(channel, f"num_{kind}_keys") > 1]
+    title = f"Action {display_names(clip.name)}"
+    if not tracks:
+        print(f"{title}: no moving tracks, source fps unknown")
+        return
+    keys = np.unique(np.concatenate(tracks).astype(float))
+    clock = clip.ticks_per_second
+    if not clock or not math.isfinite(clock) or clock <= 0 or not np.isfinite(keys).all():
+        print(f"{title}: {len(keys)} source key times, source fps unknown (missing or invalid clock)")
+        return
+    duration = (keys[-1] - keys[0]) / clock
+    if len(keys) < 3:
+        rate = "source fps unknown (too few keys)"
+    else:
+        step = duration * clock / (len(keys) - 1)
+        if np.allclose(np.diff(keys), step, rtol=1e-4, atol=0):
+            rate = f"source key rate {(len(keys)-1)/duration:.7g} fps (inferred)"
+        else:
+            rate = "source fps unknown (variable key spacing)"
+    print(f"{title}: {len(keys)} source key times in {duration:.7g} s, {clock:g} ticks/s, {rate}")
+
+
+def report_joints(skeleton):
+    print(f"Cooked joints in order: {display_names([name for name, _ in joint_table(skeleton)])}")
+
+
 def get_rig(scene, target=None):
     """Resolve skin joints to scene nodes and put parents before children."""
     bind = {}
@@ -158,4 +199,5 @@ def cook_skeleton(rig, scale):
     if joint_table(raw) != list(zip(rig.names, rig.parents)):
         raise ValueError("Skeleton readback failed")
     print(f"{len(rig.names)} joints, compatibility word 0x{crc:04x}")
+    report_joints(raw)
     return raw

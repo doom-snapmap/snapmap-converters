@@ -3,10 +3,11 @@ def configure():
     p = portal_options(room_options("Compile or validate a DOOM 2016 sound BSP."))
     p.add_argument("--zones", type=Path, help="JSON air boxes and optional internal portal quads")
     return describe(p, "Room mesh, BCM8, zone JSON or SND v11 for validation",
-                    "<name>.sbsp with occupied air and signed sound connections",
+                    "<name>.sbsp in map-modules/<id>/ with --room",
+                    "py sbsp.py room.obj my-mod --room hall --z-up --scale 1",
                     "py sbsp.py compile room.bmodel --portals four_way",
-                    "py sbsp.py elbow.json --name elbow",
-                    "py sbsp.py --validate out/room.sbsp --portals four_way")
+                    "py sbsp.py world.bcm my-mod/map-modules/hall --name hall",
+                    "py sbsp.py --validate my-mod/map-modules/hall/hall.sbsp")
 
 
 def convert(args):
@@ -31,6 +32,8 @@ def convert(args):
             bounds = room_bounds(args, tri)
         data = compile_sbsp(bounds, spec)
         snd = validate_sbsp(data)
+        if not args.room:
+            args.next_step = f'Check with py sbsp.py --validate "{args.output/(args.name + ".sbsp")}"'
     for door in room_doors(args, bounds):
         a, b = check_sound_join(snd, door)
         print(f"PostMerge +/-0.1 at {door.bounds} joins areas {a} and {b}")

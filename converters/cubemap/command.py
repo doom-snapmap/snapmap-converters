@@ -11,4 +11,6 @@ def configure():
 
 
 def convert(args):
+    args.next_step = (f"Check the horizon with sky material materials/{args.name} in Play." if args.sky else
+                      f"Use images/{args.name}.tga in a cube sampler and check the face orientation.")
     return cook_cube(args.source, args.name, args.sky)

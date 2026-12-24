@@ -60,4 +60,6 @@ def convert(args):
     for before, after in zip(model["surfaces"], parsed["surfaces"], strict=True):
         if before["verts"] != after["verts"] or before["indices"] != after["indices"]:
             raise ValueError("Geometry changed during readback")
+    args.next_step = (f'Check the new slots with py rebind.py "{args.output}/meshes/{args.name}.bmodel". '
+                      f'Use model "meshes/{args.name}.bmodel" in the prop.')
     return {f"meshes/{args.name}.bmodel": result}

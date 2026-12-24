@@ -22,4 +22,6 @@ def convert(args):
     # Reading the result also checks that the range table points inside each surface.
     body = emit_surfaces(EDITOR_HEADER, surfaces)
     parse_surfaces(body)
+    args.next_step = (f'Use model "meshes/{args.name}.bmodel" in a type prop file at entities/{args.name}.decl. '
+                      'Refresh in Mods and check scale, materials and collision.')
     return {f"meshes/{args.name}.bmodel": body}

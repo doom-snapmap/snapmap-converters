@@ -4,11 +4,13 @@
 
 ```powershell
 py -m pip install numpy assimp-py==1.2.0 Pillow
-py module.py room.obj --name hall --title "Main Hall" --z-up --scale 1 --out my-mod
+py module.py room.obj my-mod --name hall --title "Main Hall" --z-up --scale 1
 py module.py --validate my-mod --name hall
 ```
 
 Use 64-bit Python 3.12. Run `py module.py help` for options. The command creates a descriptor with a permanent ID in a new folder. If the folder already has a `mod.json`, keep it and let Snapmap+ assign its salt on Refresh before converting. Use `--mod` to stage assets for an existing mod elsewhere. Keep its ID with the files. Use `--force` only when you want to replace the named outputs.
+
+The destination is the mod root. Keep listing details in `mod.json` and let the tools manage the permanent ID. Add `--dry-run` to review destinations and conflicts before replacing any files. The existing `--out my-mod` form also works.
 
 ## Prepare the mesh
 
@@ -61,4 +63,8 @@ Repeat `--flight=-128,-128,16,128,128,224` to add convex flight volumes. Supply 
 
 The converter writes the module and its palette, Blueprint models and card, world and placement collision, sound BSP, three walk meshes and ambient lighting. It re-reads the files and checks matching doorway joins at four yaws before writing. The walk compiler uses 8-unit cells and approximates ramps with steps. Inspect narrow passages in Play. The preset uses a stock blank-room preview. External material, frame and environment references need to exist in the game or your mod.
 
-Press **Refresh** in Mods and use Blueprint to place the room. Add a player start. See [Mod folder examples](https://github.com/doom-snapmap/snapmap-converters/blob/main/docs/mod-assembly.md).
+Keep `map-modules/hall.decl` paired with `decls/snapmoduleinfo/hall.decl`. Its palette is `map-modules/palettes/mega_blessed/hall.bmodel`. The companions go in `map-modules/hall/`. Use `collision.py`, `nav.py` or `sbsp.py` with `my-mod --room hall` only for individual component work. Match geometry, scale, bounds and doorways. A sky replacing the roof also removes that horizontal cap from collision.
+
+The validator reads a cooked room and its card. For a handwritten `type module` declaration, use **Refresh** to compile it. A reconstruction recipe for a stock room, if needed, belongs in `map-modules/hall.source.json`. Room scripts declare `api = 1` and `owns("map-modules/hall")`.
+
+Press **Refresh** in Mods, check **Enabled** and use Blueprint to place the room. Add a player start. See [Mod folder examples](https://github.com/doom-snapmap/snapmap-converters/blob/main/docs/mod-assembly.md).

@@ -29,4 +29,5 @@ def lit_material(args, maps):
     # The static variant supplies the matching depth and shadow programs.
     files[f"materials/{args.name}.decl"] = standalone_weapon_material(slots, pickup=True, surfacetype=args.surface)
     print(f"Reference as materials/{args.name}")
+    args.next_step = "Keep all four maps with the material and check the surface on a lit static prop."
     return files

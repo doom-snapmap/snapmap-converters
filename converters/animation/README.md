@@ -18,20 +18,20 @@ py -m pip install numpy assimp-py==1.2.0
 
 Start with an exported file. The reader works directly from disk without a 3D editor. Keep the external `.bin` buffers beside a `.gltf` file. Use GLB to keep the mesh and tracks in one file. If you have several Python versions, use `py -3.12` in place of `py` throughout.
 
-The output is Z-up. The default scale is 52.4934383 DOOM units per meter. Confirm scale and orientation with a model of known size. A destination containing `mod.json` supplies its own mod ID. To stage elsewhere, pass `--mod` with your mod folder or descriptor.
+The output is Z-up. The default scale is 52.4934383 DOOM units per meter. Confirm scale and orientation with a model of known size. Press **Refresh** in Mods once to assign the mod ID. The converter reads it from the destination or from `--mod` with the target folder or descriptor. Keep the assigned ID in `mod.json` and use ordinary mod-relative paths in your text files.
 
 ## Convert an action
 
 Use the same file, scale, mod and rig stem as the MD6 model conversion. Suppose the model was exported under `actors/robot`.
 
 ```powershell
-py animation.py robot.fbx out --mod .\my-mod\mod.json --name robot/idle --rig actors/robot --skeleton out\meshes\actors\robot.bmd6skl
+py animation.py robot.fbx .\my-mod --name robot/idle --rig actors/robot --skeleton .\my-mod\meshes\actors\robot.bmd6skl
 ```
 
-1. A single exported action is selected automatically. When there are several, the command lists their names. Add `--action "Open"` using the matching name.
+1. A single exported action is selected automatically. When there are several, the command lists their names. Add `--action "Idle"` using the exact name, including case, spaces and prefixes. Choose a lowercase output stem with `--name` independently.
 2. The default output rate is 30 fps. Use `--fps 60` for another rate. Optional `--start 1 --end 61` selects inclusive output samples, counted from 1 at the first time with motion keys. The reader interpolates translations linearly and rotations on the shortest arc. Export baked keys for nonlinear curves.
 3. The output is `animations/robot/idle.bmd6anim`. `--rig` names the target skeleton without the `meshes/` prefix or extension. It defaults to the skeleton filename stem when supplied, otherwise the scene filename stem. Set it explicitly for nested paths. Supplying `--skeleton` verifies names, parents and bind transforms against your cooked target. Omit it only if you know the source rig is the same. Outside a mod with no `--mod` argument, the embedded name starts at `md6/`.
-4. In your model's `aliases` section add the following entry, or supply `--clip idle=robot/idle` to the MD6 mesh converter. Use a game-side animation request to play it.
+4. For an actor that plays a clip by alias, supply `--clip idle=robot/idle` to the MD6 mesh converter. This creates the following entry under `aliases`.
 
 ```text
 alias {
@@ -40,7 +40,13 @@ alias {
 }
 ```
 
-Use one armature with distinct bone names, a stationary armature object and baked local rotation and translation tracks. Keep the origin orientation fixed. Bake motion into bones. A synthetic motion root is added when the sole root is not named `origin`. Do not use OBJ, shape keys, changing scale, shear, NLA blends or physics caches for this workflow. Convert separate actions independently. No event timing, state machine or gameplay behavior is inferred.
+Use one armature with distinct bone names, a stationary armature object and baked local rotation and translation tracks. Keep the origin orientation fixed. Bake motion into bones. A synthetic motion root is added when the sole root is not named `origin`. Do not use OBJ, shape keys, changing scale, shear, NLA blends or physics caches for this workflow. Convert separate actions independently.
+
+## Read the timing report
+
+For a scene, check the printed joint list, action, number of distinct source key times and duration. The source clock can be 1000 ticks per second for a glTF file. The inferred key rate measures uniform spacing between keys. A sparse export can omit timeline samples and an irregular export has no single rate. Check the original project for its timeline fps. JSON tracks give their frame count and fps directly.
+
+The last timing line shows the actual frame count and rate read back from the cooked clip. For a `type weapon` file, give the matching `viewmodel` clip `animation "animations/robot/idle.md6anim"`. Count cues from 1 in the output. A trim from sample 5 through 15 gives 11 frames, so `at 1` corresponds to the first retained sample. An optional `fps` in the declaration sets playback speed. Changing the converter's `--fps` resamples the scene. For a `type enemy`, copy the exact cooked joint spelling into `head_joint`.
 
 ## Sampled JSON with just Python
 
@@ -65,9 +71,9 @@ Allow 2 to 4096 frames, 1 to 240 fps and up to 248 joints. Long, dense actions m
 
 Run from the extracted folder. The first path is the input. The optional second path is the destination folder. It defaults to `out/`. Quote paths containing spaces. Use `--name props/chair` for a nested asset. Use lowercase ASCII letters, digits, underscores and hyphens, with forward slashes between folders. Leave off the extension. By default, spaces and punctuation in the input stem become underscores and letters become lowercase.
 
-The script creates directories automatically. It checks all destination names before replacing any files. If you repeat a conversion, choose a fresh folder or add `--force` to replace the named outputs. Keep source and output separate. Check the printed paths and file sizes. Run `py animation.py help` (or `--help`) in place of the input arguments to print its uses, examples and options.
+Run with `--dry-run` to inspect the output paths and conflicts. Keep a copy of any hand edits before using `--force` to replace the named files. Run `py animation.py help` (or `--help`) in place of the input arguments to print its uses, examples and options.
 
-The tool runs locally. It leaves your game and mod descriptor alone. For Snapmap+, merge the indicated output folders into your own mod beside `mod.json` and press **Refresh** in Mods. See [Mod folder examples](https://github.com/doom-snapmap/snapmap-converters/blob/main/docs/mod-assembly.md) for complete layouts. Keep paths intact. A conversion supplies assets. A usable mod still needs its own placement or other references. Keep backups of declarations you edit by hand.
+Use the folder containing `mod.json` as the destination for direct output. To stage in `out/`, copy its contents beside `mod.json`. Press **Refresh** in Mods. See [Mod folder examples](https://github.com/doom-snapmap/snapmap-converters/blob/main/docs/mod-assembly.md) for complete layouts. Keep `.build/` out of uploads. Refresh recreates it.
 
 ## Reading the code
 

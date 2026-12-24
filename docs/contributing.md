@@ -30,7 +30,7 @@ py -3.12 tests\verify.py dist
 
 The build produces 17 ZIPs, `SHA256SUMS.txt`, an offline README, the mod assembly guide and `doom2016-community-converters.zip` under `dist`. The SHA-256 list covers the individual packages. To check a ZIP, compare `Get-FileHash .\dist\doom2016-texture.zip -Algorithm SHA256` with its entry.
 
-The default test loads all 17 commands from extracted archives, checks the bundle, loads the native decoder on Windows and exercises 16 converters with synthetic inputs. The room checks in `tests/rooms.py` cover the collision split threshold, signed sound connections, layered navigation, doorway rotations, ambient samples and a complete module. Tests also check rejected inputs and overwrite protection.
+The default test loads all 17 commands from extracted archives, checks the bundle and its examples, loads the native decoder on Windows and exercises 16 converters with synthetic inputs. The room checks in `tests/rooms.py` compare `--room` with existing folder-based commands and the complete module writer. They cover collision, signed sound connections, layered navigation, doorway rotations and ambient samples. The rig checks compare printed joint names, action names, sampled rates and cue ranges with the cooked skeleton and clip. Tests also exercise conflicting identities and `--dry-run` overwrite previews.
 
 ## Optional integration checks
 
@@ -52,6 +52,7 @@ The atlas test reads four installed surfaces at mip 2 by default and checks the 
 
 - Edit `converters/<name>/command.py` for options and conversion logic. Update the adjacent `README.md` for authors.
 - Edit `src/` for shared input, output and scene handling. Edit `src/formats/` for the binary layouts and codecs. The `TOOLS` table in `build.py` lists the dependencies in assembly order.
+- Keep private naming and mod identity in `src/namespace.py`. Use the target descriptor or `--mod` for binary names and mod-relative paths in declarations. Only the complete module converter creates an ID in a new destination. Keep `zzstock0` reserved for stock assets.
 - In commands and helpers, keep imports above `# ---` and Python definitions below it. Format files use the imports provided by the command and helpers. The assembled script contains the complete implementation.
 - Keep Python comments and function or class docstrings to one or two lines. The module header can be longer. Explain the reason for an operation when the file layout or math would be hard to infer.
 - Put a small synthetic regression case in `tests/verify.py`. Keep game files, personal mods, compiled binaries and downloads out of `main`. Preserve the license in `native/idjxr`.

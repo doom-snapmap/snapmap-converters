@@ -4,11 +4,13 @@
 
 ```powershell
 py -m pip install numpy assimp-py==1.2.0
-py nav.py compile room.obj --z-up --scale 1 --portals four_way --check-join
-py nav.py --validate out --check-join
+py nav.py room.obj my-mod --room hall --z-up --scale 1 --portals four_way --check-join
+py nav.py --validate my-mod/map-modules/hall --check-join
 ```
 
 Use 64-bit Python 3.12. For an existing BMODEL or world BCM8, only NumPy is required. OBJ, GLB, glTF and FBX scenes use the model reader. It expects Y-up meters by default. Use `--scale 1` for game units and `--z-up` to keep Z vertical. Choose a folder with `--out` and overwrite existing outputs with `--force`. Run `py nav.py help` for all options.
+
+Use `--room hall` with the mod root. It puts `hall.baas_monster48`, `hall.baas_monster96` and `hall.baas_monster128` in `map-modules/hall/`. For a nested ID such as `rooms/hall`, the files still start with `hall`. The equivalent folder-based form uses `my-mod/map-modules/hall --name hall`. Use `--dry-run` to review file conflicts first. The complete `module.py` converter already builds these companions.
 
 ## Pick the hulls
 
@@ -31,6 +33,6 @@ For a standalone graph leave `--portals none` and omit `--check-join`. A floor-o
 
 The compiler reserves a strip from 32 units plus the hull radius inside the room to one radius outside. The join check rotates a matching copy, checks opposing inward links, coincident side endpoints and a unique bounds overlap at every yaw. Make identical openings in the actual visible and collision walls. Use the module converter to cut flat boundary faces and generate all companions in one run.
 
-When using a compiled BCM8, cut the openings before building navigation. For example, run `py collision.py room.bmodel --module hall --portals four_way` followed by `py nav.py out/hall/_combo/world.bcm --name hall --portals four_way --check-join`. A blocked opening in that collision file will fail the check.
+When using a compiled BCM8, cut the openings before building navigation. For example, run `py collision.py room.bmodel my-mod --room hall --portals four_way` followed by `py nav.py my-mod/map-modules/hall/_combo/world.bcm my-mod --room hall --portals four_way --check-join`. A blocked opening in that collision file will fail the check. Once the complete room is assembled, use `py module.py --validate my-mod --name hall`.
 
 See [Mod folder examples](https://github.com/doom-snapmap/snapmap-converters/blob/main/docs/mod-assembly.md).

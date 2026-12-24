@@ -1,5 +1,4 @@
 from itertools import groupby
-import secrets
 # ---
 def prepare_module(args):
     args.all_modules = args.validate and args.name is None
@@ -18,19 +17,9 @@ def configure():
     p.set_defaults(prepare=prepare_module)
     return describe(p, "BMODEL, OBJ, FBX, GLB or glTF room mesh, or a mod folder for validation",
                     "map-modules/, decls/snapmoduleinfo/ and a mod.json for a new destination",
-                    "py module.py room.obj --z-up --scale 1 --name hall --portals four_way --out my-mod",
+                    "py module.py room.obj my-mod --z-up --scale 1 --name hall --portals four_way",
                     'py module.py chamber.bmodel my-mod --title "Upper Deck" --ambient 0.05,0.04,0.03',
                     "py module.py --validate my-mod --name hall")
-
-
-def _mod_identity(args, files):
-    if args.mod:
-        return namespace(args)
-    alphabet = "abcdefghijklmnopqrstuvwxyz"
-    salt = secrets.choice(alphabet) + "".join(secrets.choice(alphabet+"0123456789") for _ in range(7))
-    descriptor = {"name": args.title, "description": args.title, "snapmap-plus": {"format": 2, "salt": salt}}
-    files["mod.json"] = json.dumps(descriptor, indent=2) + "\n"
-    return f"mods/{salt}/"
 
 
 def _sky_surface(args, files, surfaces, bounds):
@@ -80,7 +69,7 @@ def convert(args):
         return {}
     args.title = args.title or args.name.split("/")[-1].replace("_", " ").title()
     files = {}
-    args.module_namespace = _mod_identity(args, files)
+    args.module_namespace = module_identity(args, files)
     surfaces = room_surfaces(args, render=True)
     bounds = room_bounds(args, np.concatenate([s.triangles for s in surfaces]))
     doors = room_doors(args, bounds)
@@ -113,4 +102,7 @@ def convert(args):
         return data.encode() if isinstance(data, str) else data
 
     validate_module(args.name, namespace(args), read, doors)
+    target = args.mod.parent if args.mod else args.output
+    args.next_step = (f'Keep map-modules/{args.name}.decl with its Blueprint card. Once assembled, run '
+                      f'py module.py --validate "{target}" --name {args.name}')
     return files

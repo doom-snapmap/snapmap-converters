@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 # ---
-def model_options(title, *, materials=True):
-    p = scene_options(arguments(title), mod=materials)
+def model_options(title, *, materials=True, **options):
+    p = scene_options(arguments(title, **options), mod=materials)
     if materials:
         p.add_argument("--material", help="override imported material paths on unmapped surfaces")
         p.add_argument("--slot", action="append", default=[], metavar="SLOT=PATH",

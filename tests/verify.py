@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -41,7 +42,10 @@ def first_pixel(data):
 
 
 def command(argv, root, *, success=True):
-    result = subprocess.run(argv, cwd=root, capture_output=True, text=True, errors="replace", timeout=300)
+    # A Windows pipe may use a different encoding from the locale. Isolated Python ignores the override.
+    encoding = None if "-I" in argv else os.getenv("PYTHONIOENCODING", "").partition(":")[0] or None
+    result = subprocess.run(argv, cwd=root, capture_output=True, text=True, encoding=encoding,
+                            errors="replace", timeout=300)
     if (result.returncode == 0) != success:
         raise RuntimeError(f"{argv}\n{result.stdout[-1800:]}\n{result.stderr[-1800:]}")
     assert "Traceback (most recent call last)" not in result.stderr, result.stderr
@@ -67,16 +71,69 @@ def verify_guides(bundle):
     def example(path):
         return sections[path].split("```", 2)[1].split("\n", 1)[1]
 
-    layout = json.loads(example("editor/toybox.json"))
-    labels = json.loads(example("editor/strings.json"))
-    tile = layout["tiles"]["wall_panel"]
-    tab = layout["tabs"][tile["tab"]]
-    for key in (tab["title"], tile["title"], tile["description"]):
-        assert labels[key].strip(), key
-    assert tile["base"] == "prop/prop_base"
-    assert tile["icon"] == "materials/icons/panel"
-    assert 'model = "meshes/panel.bmodel";' in example(tile["entity"] + ".decl")
+    descriptor = json.loads(guide.split("```json\n", 1)[1].split("```", 1)[0])
+    assert set(descriptor) == {"name", "description", "author", "tags"}
+    prop = example("entities/panel.decl")
+    assert all(key in prop for key in ("type prop", 'model "meshes/panel.bmodel"', 'icon "materials/icons/panel"',
+                                       'name "Wall Panel"', 'category "Workshop Props"', "collision yes"))
+    guard = example("entities/guard.decl")
+    assert all(key in guard for key in ("type enemy", "toybox yes", "head_joint Head", 'model "meshes/actors/guard.md6"'))
+    assert set(re.findall(r"^\| `(\w+)` \|", guide, re.M)) == EXPECTED
+    assert 'animation "animations/rifle/fire.md6anim"' in guide and "at 3 fire" in guide
     assert "py icon.py panel_icon.png $mod --name panel" in guide
+
+
+def verify_rig_reports(temp, run, read, md6, anim):
+    """Round-trip the names authors copy into declarations and check source versus cooked frame timing."""
+    scene = json.loads((temp/"arm.gltf").read_text())
+    scene["nodes"][1]["name"] = "\u00c9paule.A"
+    scene["nodes"][2]["name"] = "Head.Joint_L"
+    action = scene["animations"][0]
+    action["name"] = "Robot|Fire Left"
+    scene["animations"].append(dict(action, name="Idle"))
+    source = "custom_rig.gltf"
+    scene["buffers"][0]["uri"] = "custom_rig.bin"
+    samples = scene["accessors"][action["samplers"][0]["input"]]
+    offset = scene["bufferViews"][samples["bufferView"]]["byteOffset"]
+    data = bytearray((temp/"arm.bin").read_bytes())
+    samples["max"] = [0.05]
+    struct.pack_into("<3f", data, offset, 0, .025, .05)
+    (temp/source).write_text(json.dumps(scene))
+    (temp/"custom_rig.bin").write_bytes(data)
+    model = ["--mod", "mod.json", "--name", "weapons/left", "--clip", "shoot=left/fire"]
+    report = run("md6", source, *model)
+    path = "meshes/weapons/left.bmd6skl"
+    assert md6.joint_table(read(path))[-1] == ("Head.Joint_L", 1)
+    profile = anim.profile_from_bmd6skl(read(path), b"md6/mods/demo1234/weapons/left.md6skl")
+    assert profile.joint_indices["\u00c9paule.A"] == profile.resolve_joint("\u00e9paule.a") == 1
+    assert profile.joint_indices["Head.Joint_L"] == profile.resolve_joint(" head.joint_l ") == 2
+    assert "Clip alias shoot -> animations/left/fire.md6anim" in report
+    assert b'anim "animations/left/fire.md6anim"' in read("meshes/weapons/left.md6.decl")
+    assert 'Action "Idle"' in report
+    clip = ["--mod", "mod.json", "--rig", "weapons/left", "--skeleton", "out/"+path, "--name", "left/fire"]
+    run("animation", source, *clip, success=False)
+    run("animation", source, *clip, "--action", "robot|fire left", success=False)
+    result = run("animation", source, *clip, "--action", "Robot|Fire Left", "--fps", "60", "--start", "2", "--end", "4")
+    for out in (report, result):
+        names = json.loads(out.split("Cooked joints in order: ", 1)[1].splitlines()[0])
+        assert names == ["origin", "\u00c9paule.A", "Head.Joint_L"]
+        assert 'Action "Robot|Fire Left": 3 source key times' in out and "source key rate 40 fps" in out, out
+    assert "3 frames at 60 fps" in result and "cooked frames 1 through 3" in result
+    info = anim.verify_player_clip(read("animations/left/fire.bmd6anim"))
+    assert info["skel"] == "md6/mods/demo1234/weapons/left.md6skl"
+    assert (info["num_frames"], info["frame_rate"]) == (3, 60)
+    # Uneven keys have no single frame rate. A preview must leave all existing outputs untouched.
+    struct.pack_into("<3f", data, offset, 0, .01, .05)
+    (temp/"custom_rig.bin").write_bytes(data)
+    decl = temp/"out/meshes/weapons/left.md6.decl"
+    decl.write_text("hand-edited")
+    preview = run("md6", source, *model, "--dry-run", "--force")
+    assert "source fps unknown (variable key spacing)" in preview
+    assert preview.count("Would replace") == 3 and decl.read_text() == "hand-edited"
+    tracks = {"num_frames": 2, "fps": 24, "translations": {"Head.Joint_L": [[0, 1, 0], [0, 2, 0]]}}
+    (temp/"head.json").write_text(json.dumps(tracks))
+    result = run("animation", "head.json", "--skeleton", "out/"+path, "--rig", "weapons/left", "--mod", "mod.json")
+    assert "2 source frames at 24 fps" in result and "Head.Joint_L" in result
 
 
 def verify(args, temp):
@@ -97,6 +154,9 @@ def verify(args, temp):
         help_flag = command([sys.executable, "-I", "-S", scripts[name], "--help"], temp)
         help_cmd = command([sys.executable, "-I", "-S", scripts[name], "help"], temp)
         assert help_flag == help_cmd and all(s in help_cmd for s in ("\nUses\n", "\nExamples\n", "\nOptions\n")), name
+        assert "--dry-run" in help_cmd
+        if name in {"collision", "nav", "sbsp"}:
+            assert "--room" in help_cmd and "map-modules/" in help_cmd
         assert "bpy" not in scripts[name].read_text(encoding="utf-8")
         readme = (scripts[name].parent / "README.md").read_text(encoding="utf-8")
         assert "Quick command" in readme
@@ -189,7 +249,7 @@ def verify(args, temp):
 
     (temp / "nod.json").write_text(json.dumps({"profile":"mp_male", "num_frames":3,
         "rotations":{"head":[[0,0,0,1],[.087156,0,0,.996195],[0,0,0,1]]}}))
-    run("animation", "nod.json")
+    assert "3 source frames at 30 fps (default)" in run("animation", "nod.json")
     assert len(sample(read("animations/nod.bmd6anim"))) == 3
 
     # Mimic an isolated stock prop with one inline surface and an empty remap table.
@@ -226,15 +286,22 @@ def verify(args, temp):
     assert np.allclose(np.ptp([struct.unpack_from(">3f", v) for v in obj["verts"]], axis=0), 1.)
     # Using a mod as the output must only read its existing identity.
     (folder / "mod.json").write_bytes((temp / "mod.json").read_bytes())
-    run("bmodel", "cube.obj", "--name", "props/test", "--material", "materials/paint")
+    hint = run("bmodel", "cube.obj", "--name", "props/test", "--material", "materials/paint")
+    assert 'model "meshes/props/test.bmodel"' in hint and "type prop" in hint
     embedded = bmodel.parse_surfaces(read("meshes/props/test.bmodel"))["surfaces"][0]["material"]
     assert embedded == b"mods/demo1234/paint" and read("mod.json") == (temp / "mod.json").read_bytes()
+    (temp / "foreign.json").write_text(json.dumps({"snapmap-plus": {"salt": "real1234"}}))
+    run("bmodel", "cube.obj", "--mod", "foreign.json", "--material", "materials/paint", success=False)
+    for bad in ("zzstock0", "ABCDEF90", "1bad1234", "short"):
+        (folder / "mod.json").write_text(json.dumps({"snapmap-plus": {"salt": bad}}))
+        run("bmodel", "cube.obj", "--material", "materials/paint", success=False)
     (folder / "mod.json").unlink()
     command([sys.executable, "-I", "-S", scripts["bmodel"], "cube.obj"], temp, success=False)
     command([sys.executable, "-I", "-S", scripts["animation"], "nod.json", "json-only"], temp)
     run("animation", "cube.obj", success=False)
     run("animation", "arm.glb", "--action", "NoSuchAction", success=False)
-    run("animation", "arm.glb", "--name", "trim", "--start", "5", "--end", "15")
+    trimmed = run("animation", "arm.glb", "--name", "trim", "--start", "5", "--end", "15")
+    assert "frames 5 to 15" in trimmed and "cooked frames 1 through 11" in trimmed
     assert len(sample(read("animations/trim.bmd6anim"))) == 11
     for ext in formats:
         source = "cube.obj" if ext == "obj" else "arm." + ext
@@ -248,10 +315,11 @@ def verify(args, temp):
         assert np.all(np.sum(np.cross(b-a, c-a) * normals[ids[:,0]], axis=1) < 0)
         assert np.allclose(np.ptp(pts, axis=0), 1/.01905, atol=.001)
         clip = [] if ext == "obj" else ["--clip", f"move=clips/{ext}"]
-        run("md6", source, "--name", f"rig/{ext}", "--mod", "mod.json", *clip)
+        report = run("md6", source, "--name", f"rig/{ext}", "--mod", "mod.json", *clip)
         target = f"meshes/rig/{ext}.bmd6skl"
         skel = read(target)
         joints = md6.joint_table(skel)
+        assert json.dumps([name for name, _ in joints]) in report
         mesh = md6.parse_mesh(read(f"meshes/rig/{ext}.bmd6model"))
         assert mesh.skeleton_name == f"md6/mods/demo1234/rig/{ext}.md6skl".encode()
         if ext == "obj":
@@ -261,8 +329,13 @@ def verify(args, temp):
         assert joints == [("origin", -1), ("stand", 0), ("lever", 1)], joints
         vertex = mesh.meshes[0].verts
         assert vertex[28:30] == bytes((2, 1)) and abs((vertex[27]&127)/254-.25)<.003
-        run("animation", source, "--name", f"clips/{ext}", "--mod", "mod.json", "--rig", f"rig/{ext}",
-            "--skeleton", "out/"+target, "--fps", "30")
+        summary = run("animation", source, "--name", f"clips/{ext}", "--mod", "mod.json", "--rig", f"rig/{ext}",
+                      "--skeleton", "out/"+target, "--fps", "30")
+        assert json.dumps([name for name, _ in joints]) in summary
+        assert f'animation "animations/clips/{ext}.md6anim"' in summary
+        if not args.samples:
+            assert all('Action "Move": 3 source key times' in result for result in (report, summary))
+            assert "71 frames at 30 fps" in summary
         raw = read(f"animations/clips/{ext}.bmd6anim")
         c = anim.parse_container(raw)
         assert c["skel"] == mesh.skeleton_name and struct.unpack_from(">H", c["blob"], 0x92)[0] == md6._parse(skel)["crc"]
@@ -293,6 +366,8 @@ def verify(args, temp):
     (temp / "custom.json").write_text(json.dumps({"num_frames":3, "translations":{"lever":[[0,0,0],[1,2,3],[0,0,0]]}}))
     run("animation", "custom.json", "--skeleton", "out/meshes/rig/glb.bmd6skl", "--mod", "mod.json", "--rig", "rig/glb")
     assert sample(read("animations/custom.bmd6anim"))[1][1][2] == [1,2,3]
+    if not args.samples:
+        verify_rig_reports(temp, run, read, md6, anim)
 
     # Attach-tag empties sharing a bone's name must not collide with joints or animation tracks.
     tagged = json.loads((temp / "arm.gltf").read_text())

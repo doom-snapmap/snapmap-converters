@@ -44,4 +44,5 @@ def convert(args):
     lines.extend(f'        {i+1} "{p.name}"' for i, p in enumerate(pieces))
     lines += ["    }", "    useablePieces { " + " ".join("1" for _ in pieces) + " }",
               "    worldCollisionOnly true", "}", ""]
+    args.next_step = f"Reference decls/breakable/{args.name} from the owning entity and test the pieces in Play."
     return {f"meshes/{args.name}.dmodel": raw, f"decls/breakable/{args.name}.decl": "\n".join(lines)}

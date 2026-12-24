@@ -5,14 +5,16 @@ import numpy as np
 # ---
 def configure():
     p = collision_options(portal_options(room_options("Build or validate DOOM 2016 BCM8 collision.")))
-    p.add_argument("--module", metavar="STEM", type=asset_name, help="write world and placement collision under STEM/")
+    p.add_argument("--module", metavar="STEM", type=asset_name,
+                   help="write under STEM/ relative to the output, e.g. give my-mod/map-modules as output")
     return describe(
         p,
         "Capsule JSON, OBJ, FBX, GLB, glTF, BMODEL or existing BCM8",
-        "collision/<name>.bcm or a module folder with world, floor and optional flight volumes",
+        "collision/<name>.bcm or world, floor and optional flight volumes in map-modules/<id>/ with --room",
         r"py collision.py capsule.json .\my-mod --name actors/robot",
-        "py collision.py room.obj --module arena --z-up --scale 1 --flight=-128,-128,16,128,128,200",
-        "py collision.py --validate out/arena/_combo/world.bcm",
+        "py collision.py room.obj my-mod --room hall --z-up --scale 1 --flight=-128,-128,16,128,128,200",
+        "py collision.py room.obj my-mod/map-modules --module hall --z-up --scale 1",
+        "py collision.py --validate my-mod/map-modules/hall",
     )
 
 
@@ -26,7 +28,10 @@ def convert(args):
             print(f"{path.name} valid BCM8, {len(model.areas)} areas, contents {model.header[13]:#x}")
         return {}
     require(args.module or (not args.flight and args.portals == "none" and not args.portal),
-            "Use --module with flight boxes or doorways")
+            "Use --room or --module with flight boxes or doorways")
+    if not args.room:
+        path = args.module or f"collision/{args.name}.bcm"
+        args.next_step = f'Check with py collision.py --validate "{args.output/path}"'
     if args.source.suffix.lower() != ".json":
         surfaces = room_surfaces(args)
         if args.module:

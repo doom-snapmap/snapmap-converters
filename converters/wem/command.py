@@ -2,11 +2,12 @@ import wave
 import numpy as np
 # ---
 def configure():
-    p = arguments("Encode a signed 16-bit PCM WAV sound effect as Wwise IMA media.")
+    p = arguments("Encode a signed 16-bit PCM WAV sound effect as Wwise IMA media.",
+                  destination="bank staging folder outside the mod")
     return describe(
         p,
         "Uncompressed 16-bit PCM WAV (1, 2, 3, 4 or 6 channels)",
-        "<name>.wem (Wwise IMA ADPCM)",
+        "<name>.wem for Wwise bank assembly outside your mod",
         "py wem.py roar.wav out --name monster_roar",
     )
 
@@ -33,4 +34,5 @@ def convert(args):
     if len(info["data"]) != blocks * channels * CHANNEL_BLOCK:
         raise ValueError("Unexpected WEM payload size")
     print(f"{rate} Hz, {channels} channels, {count} frames, {blocks * SAMPLES_PER_BLOCK - count} padding frames")
+    args.next_step = "Keep loose WEMs with the bank project. For direct playback use the PCM WAV in audio/ or sounds/."
     return {f"{args.name}.wem": result}

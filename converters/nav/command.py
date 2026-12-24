@@ -5,10 +5,11 @@ def configure():
     p.add_argument("--classes", default="48,96,128", help="comma-separated monster widths")
     p.add_argument("--check-join", action="store_true", help="test opposing copies at all four yaws")
     return describe(p, "Room mesh, world BCM8 or compiled BAAS for validation",
-                    "<name>.baas_monster48, .baas_monster96 and .baas_monster128",
+                    "<name>.baas_monster48, .baas_monster96 and .baas_monster128 in map-modules/<id>/ with --room",
+                    "py nav.py room.obj my-mod --room hall --z-up --scale 1",
                     "py nav.py compile room.bmodel --portals four_way --check-join",
-                    "py nav.py world.bcm --classes 48,96 --name arena",
-                    "py nav.py --validate out/room.baas_monster48 --check-join")
+                    "py nav.py world.bcm my-mod/map-modules/hall --name hall",
+                    "py nav.py --validate my-mod/map-modules/hall")
 
 
 def convert(args):
@@ -41,6 +42,8 @@ def convert(args):
         cut_doorways([surface], doors)
         tri = surface.triangles
     require(doors or not args.check_join, "Specify --portals or --portal to check a join")
+    if not args.room:
+        args.next_step = f'Check the navigation files with py nav.py --validate "{args.output}"'
     for size in dict.fromkeys(map(int, args.classes.split(","))):
         data = encode_aas2(size, bounds, doors, floor, tri)
         nav = read_aas2(data)

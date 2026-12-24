@@ -34,4 +34,5 @@ def convert(args):
         files[f"atlases/decals/{ref}.bimage"] = files[f"images/{ref}.bimage"] = body
         lines.append(f'{slot} "images/{ref}.tga"')
     files[f"materials/decals/{args.name}.decl"] = "{\n" + "\n".join(lines) + "\n" + TAIL + "}\n"
+    args.next_step = f"Use materials/decals/{args.name} for projection. Keep both image sets and check opacity."
     return files

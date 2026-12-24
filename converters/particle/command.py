@@ -29,4 +29,6 @@ def convert(args):
                                + b"\xff" * 4 + struct.pack(">2f", *d.uvs[i]) + bytes(8))
     body, info = particle_model(PMODEL_MAGIC + struct.pack(">I", count) + records)
     print(f"{info['quads']} quads, {info['vertices']} vertices")
+    args.next_step = (f"Use meshes/{args.name}.pmodel in a mesh stage under particles/. "
+                      "Set the stage material, then test its effect in Play.")
     return {f"meshes/{args.name}.pmodel": body}

@@ -2,9 +2,9 @@ from dataclasses import dataclass, field
 from typing import List
 # ---
 def configure():
-    p = model_options("Convert a scene to a DOOM 2016 MD6 model and skeleton.")
+    p = model_options("Cook an MD6 model and skeleton. List exact joints, exported actions and source key timing.")
     p.add_argument("--clip", action="append", default=[], metavar="ALIAS=STEM",
-                   help="declare a matching animation, e.g. idle=robot/idle, repeatable")
+                   help="map a lowercase alias to a clip stem, e.g. idle=robot/idle. Cook each clip with animation.py")
     p.add_argument("--limit-weights", action="store_true", help="keep the four strongest influences per vertex")
     return describe(
         p,
@@ -56,6 +56,8 @@ def convert(args):
     scene = load_scene(args)
     rig = get_rig(scene)
     skeleton = cook_skeleton(rig, args.scale)
+    for clip in scene.data.animations:
+        report_action(clip)
     surfaces, materials = [], {}
     for i, d in enumerate(read_draws(scene, args)):
         skin = bindings(d, rig, args)
@@ -95,4 +97,11 @@ def convert(args):
             + clips + '    }\n'
             + md6def_tail() + '}\n')
     print(f"Embedded skeleton: {model.skeleton_name.decode()}")
+    for alias, path in aliases.items():
+        print(f"Clip alias {alias} -> {path}")
+    if args.mod:
+        args.next_step = (f'Use model "{stem}.md6" in a weapon viewmodel or enemy declaration. '
+                          f'For animation.py use --rig {args.name} --skeleton "{args.output/stem}.bmd6skl".')
+    else:
+        args.next_step = "For Snapmap+, convert again with a refreshed mod folder as output or pass --mod."
     return {stem + ".bmd6model": body, stem + ".bmd6skl": skeleton, stem + ".md6.decl": decl}

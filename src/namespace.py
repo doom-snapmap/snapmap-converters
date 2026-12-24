@@ -1,4 +1,17 @@
+import secrets
 # ---
+def module_identity(args, files):
+    if args.mod:
+        return namespace(args)
+    alphabet = "abcdefghijklmnopqrstuvwxyz"
+    salt = "zzstock0"
+    while salt == "zzstock0":
+        salt = secrets.choice(alphabet) + "".join(secrets.choice(alphabet+"0123456789") for _ in range(7))
+    descriptor = {"name": args.title, "description": args.title, "snapmap-plus": {"format": 2, "salt": salt}}
+    files["mod.json"] = json.dumps(descriptor, indent=2) + "\n"
+    return f"mods/{salt}/"
+
+
 def select_mod(args):
     # An existing destination can supply its own ID. A stock JSON clip names the game's rig.
     descriptor = args.output / "mod.json"
@@ -23,5 +36,5 @@ def namespace(args):
     block = doc.get("snapmap-plus") if isinstance(doc, dict) else None
     salt = block.get("salt") if isinstance(block, dict) else None
     if not isinstance(salt, str) or not re.fullmatch("[a-z][a-z0-9]{7}", salt) or salt == "zzstock0":
-        raise ValueError("Expected snapmap-plus.salt in mod.json. Refresh the mod in Snapmap+ first.")
+        raise ValueError("Missing or invalid mod ID. Open Mods in Snapmap+ and press Refresh before converting.")
     return f"mods/{salt}/"

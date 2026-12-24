@@ -274,6 +274,34 @@ def verify_rooms(temp, run, m, formats):
     assert any(any(row[3:27]) for row in m.validate_ambientsh((root/"hub.ambientsh").read_bytes()).samples)
     run("module", "mod", "--validate")
     descriptor = (temp/"mod/mod.json").read_bytes()
+    salt = json.loads(descriptor)["snapmap-plus"]["salt"]
+    assert len(salt) == 8 and salt[0].isalpha() and salt.isalnum() and salt.islower() and salt != "zzstock0"
+    # Compare the mod-root option with both the raw component forms and the complete room writer.
+    options = ["--scale", "1024", "--flip", "--portals", "four_way"]
+    paths = ["_combo/world.bcm", "hub_floor_collision.bcm", "volume_flight_0.bcm", "hub.sbsp",
+             "hub.baas_monster48", "hub.baas_monster96", "hub.baas_monster128"]
+    # The earlier --sky fixture deliberately removes the horizontal roof from collision.
+    flight = ["--flight=-120,-120,20,120,120,200"]
+    run("module", "cube.obj", "--name", "rooms/hub", *options, *flight, dest="enclosed")
+    enclosed = temp/"enclosed/map-modules/rooms/hub"
+    for tool in ("collision", "nav", "sbsp"):
+        extra = flight if tool == "collision" else []
+        out = run(tool, "cube.obj", "--room", "rooms/hub", *options, *extra, dest="components")
+        assert "module.py --validate" in out and "--name rooms/hub" in out
+        if tool == "collision":
+            run(tool, "cube.obj", "--module", "rooms/hub", *options, *extra, dest="legacy/map-modules")
+        else:
+            run(tool, "cube.obj", "--name", "hub", *options, dest="legacy/map-modules/rooms/hub")
+    for tree in ("legacy", "components"):
+        component_root = temp/tree/"map-modules/rooms/hub"
+        assert {p.relative_to(component_root).as_posix() for p in (temp/tree).rglob("*") if p.is_file()} == set(paths)
+        for component in paths:
+            assert (component_root/component).read_bytes() == (enclosed/component).read_bytes(), component
+    run("collision", mesh, "--room", "hall", "--module", "hall", success=False)
+    run("nav", mesh, "--room", "../hall", success=False)
+    run("sbsp", mesh, "--room", "hall", "--name", "other", success=False)
+    run("module", "cube.obj", "--name", "preview", *options, "--dry-run", dest="preview")
+    assert not (temp/"preview").exists()
     run("module", "arm.glb", "--scale", "512", "--flip", "--name", "sealed", dest="mod")
     run("module", "mod", "--validate", "--name", "sealed")
     assert descriptor == (temp/"mod/mod.json").read_bytes()

@@ -33,5 +33,6 @@ def convert(args):
     cooked = Bimage(width=256, height=256, mips=[record(tile, FMT_BC3, 0)])
     ref = f"icons/{args.name}"
     print(f"Toybox material: materials/{ref}")
+    args.next_step = f'Add icon "materials/{ref}" to the prop or placeable enemy and refresh the Toybox.'
     return {f"images/{ref}.bimage": checked_image(cooked),
             f"materials/{ref}.decl": material_decl(f"images/{ref}.tga")}

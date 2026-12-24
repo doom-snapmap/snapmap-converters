@@ -17,10 +17,15 @@ class SkeletonProfile:
             if joint < 0 or joint >= self.joint_count:
                 raise ValueError(f"joint index {joint} out of range for {self.name} (0..{self.joint_count - 1})")
             return joint
+        if joint in self.joint_indices:
+            return self.joint_indices[joint]
         key = joint.strip().lower()
-        if key not in self.joint_indices:
+        matches = [i for name, i in self.joint_indices.items() if name.strip().lower() == key]
+        if not matches:
             raise ValueError(f"unknown joint name {joint!r} for skeleton profile {self.name}")
-        return self.joint_indices[key]
+        if len(matches) != 1:
+            raise ValueError(f"ambiguous joint name {joint!r}. Use its exact spelling or index.")
+        return matches[0]
 
 
 MP_MALE_PROFILE = SkeletonProfile(
@@ -102,7 +107,7 @@ def profile_from_bmd6skl(skl_bytes: bytes, skel_path: bytes, md6_def_path: str =
     nj = int(parsed["nj"])
     crc = int(parsed["crc"])
     jmap = {
-        raw.decode("ascii", "replace").strip().lower(): i
+        raw.decode("utf-8"): i
         for i, raw in enumerate(parsed["names"][:nj])
     }
     return SkeletonProfile(

@@ -63,12 +63,13 @@ def describe(p, inputs, writes, *examples):
     return p
 
 
-def arguments(description):
+def arguments(description, *, destination="mod root or staging folder"):
     p = argparse.ArgumentParser(description=description, allow_abbrev=False)
     p.add_argument("source", type=Path, help="source file or directory")
-    p.add_argument("output", type=Path, nargs="?", default=Path("out"), help="destination folder (default: out)")
+    p.add_argument("output", type=Path, nargs="?", default=Path("out"), help=f"{destination} (default: out)")
     p.add_argument("--name", help="relative asset name without extension, defaults to source stem")
     p.add_argument("--force", action="store_true", help="replace existing output files")
+    p.add_argument("--dry-run", action="store_true", help="preview all paths and conflicts without writing")
     p.format_help = lambda: render_help(p)
     return p
 
@@ -92,14 +93,30 @@ def positive(x):
 def write_files(args, files):
     # Stage every file beside its destination. Only start replacing files after all writes succeed.
     root = args.output.resolve()
+    targets = []
+    conflicts = []
+    for rel, contents in files.items():
+        file = root / rel
+        if file.resolve() != file or not file.is_relative_to(root):
+            raise ValueError(f"Choose a destination without redirected subfolders: {file}")
+        if file == args.source.resolve() or file.is_dir():
+            raise ValueError(f"Choose a different output path: {file}")
+        exists = file.exists()
+        if exists:
+            conflicts.append(file)
+        if args.dry_run:
+            print(f"{'Would replace' if exists else 'Would write'} {file}")
+        targets.append((file, contents))
+    if args.dry_run:
+        if targets:
+            print(f"Dry run: {len(targets)} outputs, {len(conflicts)} existing. No files written.")
+        return
+    if conflicts and not args.force:
+        raise ValueError(f"File already exists: {conflicts[0]}. Use --dry-run to review all paths, "
+                         "then choose another name or --force for outputs.")
     staged = []
     try:
-        for rel, contents in files.items():
-            file = root / rel
-            if file.resolve() != file or not file.resolve().is_relative_to(root):
-                raise ValueError(f"Choose a destination without redirected subfolders: {file}")
-            if file == args.source.resolve() or (file.exists() and not args.force):
-                raise ValueError(f"File already exists: {file}. Use another name or --force for outputs.")
+        for file, contents in targets:
             file.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(dir=file.parent, delete=False) as tmp:
                 staged.append((Path(tmp.name), file))
@@ -142,7 +159,10 @@ def run():
         args.name = asset_name(args.name) if args.name is not None else normalized_name(stem)
         if args.output.exists() and not args.output.is_dir():
             raise ValueError("The output must be a folder. Omit it to use the out folder.")
-        write_files(args, convert(args))
+        files = convert(args)
+        write_files(args, files)
+        if files and not args.dry_run and getattr(args, "next_step", None):
+            print(args.next_step)
     except json.JSONDecodeError as error:
         raise SystemExit(f"Invalid JSON at line {error.lineno}, column {error.colno}: {error.msg}") from None
     except (ValueError, OSError, RuntimeError, KeyError, TypeError, ArithmeticError, struct.error, IndexError) as error:

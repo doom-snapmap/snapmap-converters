@@ -3,10 +3,13 @@
 **Quick command**
 
 ```powershell
-py sbsp.py compile room.bmodel --portals four_way
+py sbsp.py room.bmodel my-mod --room hall --portals four_way
+py sbsp.py --validate my-mod/map-modules/hall/hall.sbsp --portals four_way
 ```
 
 Install Python 3.12 and NumPy. For OBJ, FBX, GLB or glTF, also install `assimp-py==1.2.0`. Use `py sbsp.py help` for the full guide. A mesh or BCM8 supplies the exterior bounds. The default is a single air volume. A floor-only input gets 256 units of headroom. Use `--bounds=-512,-512,0,512,512,256` to set the shell explicitly. Scene imports default to Y-up and meters. Use `--z-up --scale 1` for Z-up game coordinates. BMODEL and BCM8 already use game coordinates.
+
+Use `--room hall` with the mod root to write `map-modules/hall/hall.sbsp`. The equivalent folder-based form uses `my-mod/map-modules/hall --name hall`. Match the collision's coordinates, bounds and doorways. For existing collision, `py sbsp.py my-mod/map-modules/hall/_combo/world.bcm my-mod --room hall` takes its bounds from the cooked mesh. Preview conflicts with `--dry-run`. The complete `module.py` converter already writes a sound BSP, and `py module.py --validate my-mod --name hall` checks the assembled room.
 
 ## An elbow with two environments
 
